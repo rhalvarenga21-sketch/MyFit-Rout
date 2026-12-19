@@ -116,7 +116,7 @@ export interface PresetWorkout {
   title: Record<Language, string>;
   primaryCategory: WorkoutCategory;
   tags: BodyAreaTag[];
-  duration: 45 | 60 | 75 | 90;
+  duration: number;
   description: Record<Language, string>;
   difficulty: ExperienceLevel;
   environment: 'GYM' | 'HOME';
@@ -137,6 +137,10 @@ export interface UserProfile {
   height: number;
   activityLevel: ActivityLevel;
   level: ExperienceLevel;
+  trainingEnvironment?: 'GYM' | 'HOME';
+  equipmentAccess?: 'FULL_GYM' | 'DUMBBELLS' | 'BODYWEIGHT';
+  preferredDurationMinutes?: 30 | 45 | 60;
+  onboardingLayer?: 'ESSENTIAL' | 'REFINEMENT';
   goal: FitnessGoal;
   language: Language;
   country?: string; // ISO Code: 'BR', 'US', 'IE', 'PT', 'ES', 'UK'
@@ -149,6 +153,7 @@ export interface UserProfile {
   completedDays: string[];
   subscription: SubscriptionPlan;
   subscriptionActive: boolean;
+  subscriptionPendingPlan?: SubscriptionPlan | null;
   hasPass: boolean;
   trialStartDate: string;
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, Globe, Bell, Shield, ChevronLeft, LogOut, Download, Zap } from 'lucide-react';
+import { Moon, Sun, Globe, Bell, Shield, ChevronLeft, LogOut, Download } from 'lucide-react';
 import { Language } from '../types';
 import { translations } from '../translations';
 
@@ -9,11 +9,9 @@ interface SettingsProps {
     theme: 'dark' | 'light';
     setTheme: (t: 'dark' | 'light') => void;
     onBack: () => void;
-    onApiTester?: () => void;
-    userRole?: string;
 }
 
-export const Settings: React.FC<SettingsProps> = ({ lang, setLang, theme, setTheme, onBack, onApiTester, userRole }) => {
+export const Settings: React.FC<SettingsProps> = ({ lang, setLang, theme, setTheme, onBack }) => {
     const t = translations[lang] as any;
 
     return (
@@ -58,23 +56,6 @@ export const Settings: React.FC<SettingsProps> = ({ lang, setLang, theme, setThe
                                 <div className="w-5 h-5 bg-white rounded-full shadow-md translate-x-5" />
                             </button>
                         </div>
-                        {onApiTester && userRole === 'ADMIN' && (
-                            <div
-                                onClick={onApiTester}
-                                className="w-full p-6 flex items-center justify-between hover:bg-slate-700/50 transition-colors cursor-pointer border-t border-slate-700/50"
-                            >
-                                <div className="flex items-center gap-4">
-                                    <div className="p-3 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 text-indigo-400 rounded-2xl">
-                                        <Zap size={20} />
-                                    </div>
-                                    <div className="text-left">
-                                        <p className="font-bold text-sm">API Tester</p>
-                                        <p className="text-[10px] opacity-60">Test Gemini API connection</p>
-                                    </div>
-                                </div>
-                                <div className="text-indigo-400 text-xs font-bold uppercase">Test →</div>
-                            </div>
-                        )}
                     </div>
                 </section>
 

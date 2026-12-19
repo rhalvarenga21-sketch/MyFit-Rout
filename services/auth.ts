@@ -1,4 +1,6 @@
 import { supabase } from '../lib/supabase';
+import { buildPasswordRecoveryRedirect, normalizeEmail } from '../utils/passwordRecovery';
+import { Language } from '../types';
 export const authService = {
   // Login com Email/Senha
   signIn: async (email: string, pass: string) => {
@@ -28,10 +30,17 @@ export const authService = {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   },
-  // Recuperar Senha
-  resetPassword: async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: 'https://myfitrout-app.vercel.app/app#reset-password',
+  // Recuperar Senha. The caller intentionally shows the same message whether
+  // or not an account exists; this only reports transport/config failures to
+  // internal handling and never confirms account existence to the UI.
+  resetPassword: async (email: string, language: Language = Language.PT) => {
+    const redirectTo = buildPasswordRecoveryRedirect(
+      window.location.origin,
+      language,
+      import.meta.env.VITE_APP_URL,
+    );
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(email), {
+      redirectTo,
     });
     if (error) throw error;
   },
@@ -41,9 +50,9 @@ export const authService = {
     return data.session;
   },
   // Ouvir mudanças de estado (Login/Logout em tempo real)
-  onAuthStateChange: (callback: (user: any) => void) => {
-    return supabase.auth.onAuthStateChange((_event, session) => {
-      callback(session?.user || null);
+  onAuthStateChange: (callback: (user: any, event?: string) => void) => {
+    return supabase.auth.onAuthStateChange((event, session) => {
+      callback(session?.user || null, event);
     });
   }
 };

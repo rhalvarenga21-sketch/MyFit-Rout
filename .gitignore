@@ -1,5 +1,28 @@
-node_modules
-dist
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+.vite/
+.cache/
+
+# Local environment and deployment state
 .env
-.vercel
+.env.*
+!.env.example
+.vercel/
+
+# Backups, exports and operational documents
+*.backup
+*.bak
+*.orig
 *.docx
+*.xlsx
+*.csv
+*.log
+
+# Local tooling / OS files
+.DS_Store
+*.local

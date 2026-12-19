@@ -21,12 +21,12 @@ export const translations = {
       noAccount: "Não tem uma conta?",
       haveAccount: "Já tem uma conta?",
       forgotPass: "Esqueceu a senha?",
-      recovery: "Recover Password",
-      recoverySubtitle: "Enviaremos um link de acesso para seu e-mail",
+      recovery: "Recuperar senha",
+      recoverySubtitle: "Se houver uma conta, enviaremos um link de recuperação",
       sendLink: "Enviar Link de Recuperação",
       backToLogin: "Voltar para o login",
       syncing: "Sincronizando com a nuvem...",
-      successReset: "Link enviado! Verifique sua caixa de entrada."
+      successReset: "Se houver uma conta com esse e-mail, você receberá um link. Verifique também spam/lixo eletrônico."
     },
     onboarding: {
       step1: "Como podemos te chamar?",
@@ -61,7 +61,7 @@ export const translations = {
       monthly: "Mensal",
       quarterly: "Trimestral",
       annual: "Anual",
-      benefits: "Acesso total, IA ilimitada e Cronograma Personalizado.",
+      benefits: "Rota guiada, ajuda no treino e cronograma personalizado.",
       checkout: "Finalizar Compra",
       testCard: "Cartão de Teste (Simulação)",
       metrics: "Múltiplos objetivos, ajustes inteligentes e feedback pós-treino.",
@@ -421,11 +421,11 @@ export const translations = {
       haveAccount: "Already have an account?",
       forgotPass: "Forgot password?",
       recovery: "Recover Password",
-      recoverySubtitle: "We will send an access link to your email",
+      recoverySubtitle: "If an account exists, we will send a recovery link",
       sendLink: "Send Recovery Link",
       backToLogin: "Back to login",
       syncing: "Syncing with cloud...",
-      successReset: "Link sent! Check your inbox."
+      successReset: "If an account exists for this email, you will receive a link. Check spam/junk too."
     },
     onboarding: {
       step1: "How should we call you?",
@@ -460,7 +460,7 @@ export const translations = {
       monthly: "Monthly",
       quarterly: "Quarterly",
       annual: "Annual",
-      benefits: "Full access, unlimited AI, and Custom Schedule.",
+      benefits: "Guided route, in-workout help, and custom schedule.",
       checkout: "Complete Purchase",
       testCard: "Test Card (Simulation)",
       metrics: "Multiple goals, smart adjustments and post-workout feedback.",
@@ -820,11 +820,11 @@ export const translations = {
       haveAccount: "¿Ya tienes cuenta?",
       forgotPass: "¿Olvidaste tu contraseña?",
       recovery: "Recuperar Contraseña",
-      recoverySubtitle: "Enviaremos un enlace de acceso a tu correo",
+      recoverySubtitle: "Si existe una cuenta, enviaremos un enlace de recuperación",
       sendLink: "Enviar Enlace de Recuperación",
       backToLogin: "Volver al login",
       syncing: "Sincronizando con la nube...",
-      successReset: "¡Enlace enviado! Revisa tu bandeja de entrada."
+      successReset: "Si existe una cuenta con este correo, recibirás un enlace. Revisa también spam."
     },
     onboarding: {
       step1: "¿Cómo podemos llamarte?",
@@ -859,7 +859,7 @@ export const translations = {
       monthly: "Mensual",
       quarterly: "Trimestral",
       annual: "Anual",
-      benefits: "Acceso total, IA ilimitada y Cronograma Personalizado.",
+      benefits: "Ruta guiada, ayuda en el entrenamiento y cronograma personalizado.",
       checkout: "Finalizar Compra",
       testCard: "Tarjeta de Prueba (Simulación)",
       metrics: "Múltiples objetivos, ajustes inteligentes y feedback post-entreno.",

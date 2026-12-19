@@ -1,8 +1,9 @@
 
-import { UserProfile, MealLog, FoodItem } from '../types';
+import { Language, UserProfile, MealLog, FoodItem } from '../types';
 
 const KEYS = {
     PROFILE: 'user_profile_local',
+    LANGUAGE: 'myfitrout_language',
     LOGS: (date: string) => `nutrition_logs_${date}`,
     WATER: (date: string) => `nutrition_water_${date}`,
     CUSTOM_FOODS: 'mfr_custom_foods',
@@ -19,6 +20,19 @@ export const StorageService = {
     },
     saveProfile: (profile: UserProfile) => {
         localStorage.setItem(KEYS.PROFILE, JSON.stringify(profile));
+    },
+    clearProfile: () => {
+        localStorage.removeItem(KEYS.PROFILE);
+        localStorage.removeItem('current_user_token');
+    },
+    getLanguage: (): Language | null => {
+        const saved = localStorage.getItem(KEYS.LANGUAGE);
+        return saved === Language.PT || saved === Language.EN || saved === Language.ES
+            ? saved
+            : null;
+    },
+    saveLanguage: (language: Language) => {
+        localStorage.setItem(KEYS.LANGUAGE, language);
     },
 
     // Nutrition

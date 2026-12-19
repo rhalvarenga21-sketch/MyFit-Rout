@@ -7,8 +7,8 @@ afterEach(() => {
     cleanup();
 });
 
-// Mock window.matchMedia
-Object.defineProperty(window, 'matchMedia', {
+// Mock window.matchMedia when a DOM environment is available
+if (typeof window !== 'undefined') Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
         matches: false,
@@ -22,15 +22,15 @@ Object.defineProperty(window, 'matchMedia', {
     }),
 });
 
-// Mock navigator.clipboard
-Object.assign(navigator, {
+// Mock navigator.clipboard when available
+if (typeof navigator !== 'undefined') Object.assign(navigator, {
     clipboard: {
         writeText: () => Promise.resolve(),
     },
 });
 
-// Mock Web Share API
-Object.assign(navigator, {
+// Mock Web Share API when available
+if (typeof navigator !== 'undefined') Object.assign(navigator, {
     share: () => Promise.resolve(),
     canShare: () => true,
 });

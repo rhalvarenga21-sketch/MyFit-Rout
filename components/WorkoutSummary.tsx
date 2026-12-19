@@ -69,7 +69,7 @@ export const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({ workout, lang, o
       difficulty: ExperienceLevel.INTERMEDIATE,
       executionTips: [],
       commonMistakes: [],
-      safetyNotes: []
+      safetyNotes: ""
     };
 
     const updatedProfile = {

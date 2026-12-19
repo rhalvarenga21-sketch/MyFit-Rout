@@ -75,9 +75,8 @@ describe('Exercise Library', () => {
             expect(exercise.name).toHaveProperty('EN');
             expect(exercise.name).toHaveProperty('ES');
 
-            expect(exercise.executionTips).toHaveProperty('PT');
-            expect(exercise.executionTips).toHaveProperty('EN');
-            expect(exercise.executionTips).toHaveProperty('ES');
+            expect(Array.isArray(exercise.executionTips)).toBe(true);
+            exercise.executionTips.forEach(tip => expect(typeof tip).toBe('string'));
         });
     });
 
@@ -96,8 +95,8 @@ describe('Exercise Library', () => {
         });
     });
 
-    it('should have valid video URLs when present', () => {
-        const urlPattern = /^https?:\/\/.+/;
+    it('should have valid video URLs or YouTube IDs when present', () => {
+        const urlPattern = /^(https?:\/\/.+|[A-Za-z0-9_-]{6,})$/;
 
         EXERCISE_LIBRARY.forEach(exercise => {
             if (exercise.videoUrl) {

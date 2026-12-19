@@ -18,69 +18,92 @@ import { getAIFeedback } from './services/gemini';
 import { WorkoutSummary } from './components/WorkoutSummary';
 import { ActiveWorkout } from './components/ActiveWorkout';
 import { CompletedWorkoutSummary } from './components/CompletedWorkoutSummary';
-import { ProgressDashboard } from './components/ProgressDashboard';
 import { calculateDailyCalorieTarget, calculateWaterGoal, calculateBMR, calculateTDEE } from './utils/metrics';
 import { buildScheduleFromDays } from './utils/schedule';
 import { safeStartTodayRoutine } from './utils/safeStart';
+import { isPlausibleEmail, parsePasswordRecoveryCallback, validateNewPassword } from './utils/passwordRecovery';
 import { WorkoutCatalog } from './screens/WorkoutCatalog';
-import { WorkoutLibrary } from './components/WorkoutLibrary';
-import { ExerciseLibrary } from './screens/ExerciseLibrary';
 import { NutritionTracker } from './components/NutritionTracker';
-import { SocialLeaderboard } from './components/SocialLeaderboard';
 import { ExerciseVideoPlayer } from './components/ExerciseVideoPlayer';
-import { PaymentModal } from './components/PaymentModal';
-import { SocialShareModal } from './components/SocialShareModal';
 import { Settings } from './components/Settings';
-import { ApiTester } from './components/ApiTester';
-import { CoachChat } from './components/CoachChat';
 import { ActivityHistory } from './components/ActivityHistory';
 import { authService as mockAuth } from './services/auth';
-import { syncProfileToCloud, fetchProfileFromCloud, completeWorkoutSession, logCheckoutAttempt } from './services/database';
+import { syncProfileToCloud, fetchProfileFromCloud, completeWorkoutSession } from './services/database';
 
 import { StorageService } from './services/storage';
 import { NotificationService } from './services/notifications'; // Added import
 import { getFoodById } from './data/foods';
 import { useAutoSave } from './hooks/useAutoSave';
 import { SyncStatus } from './components/SyncStatus';
-import { DebugConsole } from './components/DebugConsole';
 
 import { supabase } from './lib/supabase';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
 const App: React.FC = () => {
-  const [currentUser, setCurrentUser] = useState<{ id: string, email: string } | null>(() => {
-    const saved = localStorage.getItem('current_user_token');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [currentUser, setCurrentUser] = useState<{ id: string, email: string } | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [lang, setLangState] = useState<Language>(() => StorageService.getLanguage() || Language.PT);
   const [resetPasswordMode, setResetPasswordMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [resetStatus, setResetStatus] = useState<'idle' | 'checking' | 'ready' | 'error' | 'submitting' | 'success'>('idle');
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
 
-// Detectar reset password na URL
+// Password recovery callback: supports implicit tokens, PKCE code and
+  // expired/error links. Tokens are removed from the visible URL as soon as
+  // the recovery session is established or rejected.
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash.includes('access_token') && (hash.includes('type=recovery') || hash.includes('reset-password'))) {
-      const params = new URLSearchParams(hash.replace(/^#.*?access_token=/, 'access_token='));
-      const accessToken = params.get('access_token');
-      const refreshToken = params.get('refresh_token');
-      if (accessToken && refreshToken) {
-        supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ error }) => {
-          if (error) {
-            console.error('Erro ao configurar sessão:', error.message);
-            alert('Link expirado. Solicite um novo link de recuperação.');
-          } else {
-            setResetPasswordMode(true);
-          }
-        });
-      }
+    const callback = parsePasswordRecoveryCallback(window.location.search, window.location.hash);
+    if (!callback.isRecovery) return;
+
+    const requestedLanguage = callback.language?.toUpperCase();
+    if (requestedLanguage === Language.PT || requestedLanguage === Language.EN || requestedLanguage === Language.ES) {
+      StorageService.saveLanguage(requestedLanguage);
+      setLangState(requestedLanguage);
     }
+
+    setResetPasswordMode(true);
+    setResetStatus('checking');
+    const cleanUrl = () => window.history.replaceState({}, document.title, '/app');
+
+    const establishRecoverySession = async () => {
+      try {
+        if (callback.errorCode) throw new Error(callback.errorCode);
+        if (callback.code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(callback.code);
+          if (error) throw error;
+        } else if (callback.accessToken && callback.refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: callback.accessToken,
+            refresh_token: callback.refreshToken,
+          });
+          if (error) throw error;
+        } else {
+          const { data } = await supabase.auth.getSession();
+          if (!data.session) throw new Error('missing_recovery_session');
+        }
+        cleanUrl();
+        setResetStatus('ready');
+      } catch {
+        cleanUrl();
+        setResetStatus('error');
+      }
+    };
+
+    void establishRecoverySession();
   }, []);
 
-  const [lang, setLang] = useState<Language>(Language.PT);
-  const [view, setView] = useState<'home' | 'catalog' | 'vital' | 'me' | 'workout_summary' | 'workout_active' | 'workout_completed' | 'exercises' | 'schedule_manager' | 'membership' | 'progress' | 'nutrition' | 'social' | 'exercise_library' | 'settings' | 'api_tester' | 'coach'>('home');
+  const setLang = (nextLang: Language) => {
+    StorageService.saveLanguage(nextLang);
+    setLangState(nextLang);
+  };
+  useEffect(() => {
+    document.documentElement.lang = lang === Language.PT ? 'pt-BR' : lang === Language.ES ? 'es' : 'en';
+  }, [lang]);
+  const [view, setView] = useState<'home' | 'catalog' | 'vital' | 'me' | 'workout_summary' | 'workout_active' | 'workout_completed' | 'exercises' | 'schedule_manager' | 'membership' | 'progress' | 'nutrition' | 'social' | 'exercise_library' | 'settings' | 'coach'>('home');
   const [selectedWorkout, setSelectedWorkout] = useState<PresetWorkout | CustomWorkout | null>(null);
   // 🛡️ AutoSave System
   const { saveWorkout, isSyncing: isBackupSyncing, pendingCount } = useAutoSave(currentUser?.id, profile || undefined);
@@ -104,10 +127,8 @@ const App: React.FC = () => {
   const [vitalLoading, setVitalLoading] = useState(false);
   const [assigningToDay, setAssigningToDay] = useState<string | null>(null);
   const [completeSessionData, setCompleteSessionData] = useState<any>(null);
-  const [pendingPlan, setPendingPlan] = useState<{ name: string, price: string, type: SubscriptionPlan } | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [isSyncing, setIsSyncing] = useState(false);
-  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [waterModalOpen, setWaterModalOpen] = useState(false);
   const [dailyQuoteOpen, setDailyQuoteOpen] = useState(false);
 
@@ -153,13 +174,13 @@ const App: React.FC = () => {
 
         // 2. Language Auto-Detect (Only for new users/no profile)
         // Allows testing "Translations adapting to location"
-        if (!localStorage.getItem('myfitrout_profile')) {
+        if (!StorageService.getLanguage()) {
           if (['BR', 'PT', 'AO', 'MZ'].includes(data.country_code)) {
-            setLang(Language.PT);
+            setLangState(Language.PT);
           } else if (['ES', 'MX', 'AR', 'CO', 'CL', 'PE'].includes(data.country_code)) {
-            setLang(Language.ES);
+            setLangState(Language.ES);
           } else {
-            setLang(Language.EN); // Default Global
+            setLangState(Language.EN); // Default Global
           }
         }
       })
@@ -171,71 +192,102 @@ const App: React.FC = () => {
   /* New State for Custom Workout Flow */
   const [customWorkoutExercises, setCustomWorkoutExercises] = useState<Exercise[] | undefined>(undefined);
 
-  // Trial Logic (48h) - Moved to top to avoid Hook Errors
-  const [now, setNow] = useState(new Date());
-
+  // Supabase Auth is the source of truth. The legacy local token is removed
+  // and can no longer resurrect a logged-in UI after logout/expiry.
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000); // Create "tick" every minute
-    return () => clearInterval(timer);
+    localStorage.removeItem('current_user_token');
+    let active = true;
+
+    mockAuth.getSession()
+      .then((session) => {
+        if (!active) return;
+        setCurrentUser(session?.user ? { id: session.user.id, email: session.user.email || '' } : null);
+        setAuthLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCurrentUser(null);
+        setAuthLoading(false);
+      });
+
+    const { data: authListener } = mockAuth.onAuthStateChange((user, event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setResetPasswordMode(true);
+        setResetStatus('ready');
+      }
+      if (!active) return;
+      setCurrentUser(user ? { id: user.id, email: user.email || '' } : null);
+      setAuthLoading(false);
+      if (!user) {
+        StorageService.clearProfile();
+        setProfile(null);
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
-  const trialRemaining = useMemo(() => {
-    if (!profile || profile.subscriptionActive) return null;
-    const start = new Date(profile.trialStartDate || new Date());
-    if (isNaN(start.getTime())) return null; // Safety check
-    const elapsedMs = now.getTime() - start.getTime();
-    const totalMs = 7 * 24 * 60 * 60 * 1000;
-    const leftMs = totalMs - elapsedMs;
-    if (leftMs <= 0) return { expired: true, d: 0, h: 0, m: 0 };
+  const normalizeProfileRoute = (loadedProfile: UserProfile): UserProfile => {
+    const schedule = loadedProfile.customSchedule || {};
+    const hasInvalidPreset = Object.values(schedule).some((day) =>
+      day.type === 'WORKOUT' &&
+      day.workoutSource !== 'CUSTOM' &&
+      (!day.presetWorkoutId || !PRESET_WORKOUTS.some((preset) => preset.id === day.presetWorkoutId))
+    );
+    if (!hasInvalidPreset && Object.keys(schedule).length > 0) return loadedProfile;
+    const trainingDays = loadedProfile.trainingDays?.length
+      ? [...new Set(loadedProfile.trainingDays)].slice(0, 7)
+      : ['mon', 'wed', 'fri'];
     return {
-      expired: false,
-      d: Math.floor(leftMs / (1000 * 60 * 60 * 24)),
-      h: Math.floor((leftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
-      m: Math.floor((leftMs % (1000 * 60 * 60)) / (1000 * 60))
+      ...loadedProfile,
+      trainingDays,
+      customSchedule: buildScheduleFromDays({ ...loadedProfile, trainingDays }, trainingDays),
     };
-  }, [profile, now]);
-
-  const isTrialExpired = false; // TRIAL DESACTIVADO (freemium mode) - reverter trocando esta linha
-
-  // Force Paywall if Expired
-  useEffect(() => {
-    if (isTrialExpired && view !== 'membership') {
-      setView('membership');
-    }
-  }, [isTrialExpired, view]);
+  };
 
   // Sync profile when user changes or app loads
   useEffect(() => {
+    let active = true;
     if (currentUser) {
       // 1. Try to load from localStorage first (Instant UI)
       const localProfile = StorageService.getProfile();
-      if (localProfile) {
-        if (localProfile && localProfile.id === currentUser.id) {
-          console.log('📦 Loaded profile from local storage');
-          setProfile(localProfile);
-          setLang(localProfile.language || Language.PT);
+      if (localProfile?.id === currentUser.id) {
+        setProfile(normalizeProfileRoute({ ...localProfile, subscriptionActive: false, hasPass: false }));
+        if (!StorageService.getLanguage() && localProfile.language) {
+          setLang(localProfile.language);
         }
+      } else {
+        setProfile(null);
       }
 
       // 2. Fetch from cloud (Async sync)
       setIsSyncing(true);
       fetchProfileFromCloud(currentUser.id).then(cloudProfile => {
+        if (!active) return;
         if (cloudProfile) {
-          console.log('☁️ Synced updated profile from cloud');
-          setProfile(cloudProfile);
-          setLang(cloudProfile.language);
-          StorageService.saveProfile(cloudProfile);
+          const manualLanguage = StorageService.getLanguage();
+          const syncedProfile = normalizeProfileRoute(manualLanguage
+            ? { ...cloudProfile, language: manualLanguage }
+            : cloudProfile);
+          setProfile(syncedProfile);
+          if (!manualLanguage && cloudProfile.language) setLang(cloudProfile.language);
+          StorageService.saveProfile(syncedProfile);
         }
         setIsSyncing(false);
       });
     } else {
       setProfile(null);
     }
+    return () => { active = false; };
   }, [currentUser]);
 
   const saveProfile = async (newP: UserProfile) => {
     // 1. Save to state
     setProfile(newP);
+    if (newP.language) StorageService.saveLanguage(newP.language);
 
     // 2. Save to local storage (Instant persistence)
     StorageService.saveProfile(newP);
@@ -246,15 +298,31 @@ const App: React.FC = () => {
     setIsSyncing(false);
   };
 
-  const handleAuthSuccess = (user: { id: string, email: string }) => {
-    localStorage.setItem('current_user_token', JSON.stringify(user));
-    setCurrentUser(user);
+  const handleAuthSuccess = async (user: { id: string, email: string }) => {
+    localStorage.removeItem('current_user_token');
+    const session = await mockAuth.getSession().catch(() => null);
+    if (!session?.user || session.user.id !== user.id) {
+      StorageService.clearProfile();
+      setCurrentUser(null);
+      alert(lang === Language.PT
+        ? 'Confirme seu e-mail para entrar. Depois volte e faça login.'
+        : lang === Language.ES
+          ? 'Confirma tu correo para entrar. Después vuelve e inicia sesión.'
+          : 'Confirm your email to continue, then come back and sign in.');
+      return;
+    }
+    setCurrentUser({ id: session.user.id, email: session.user.email || user.email });
   };
 
-  const handleLogout = () => {
-    mockAuth.signOut();
-    setCurrentUser(null);
-    setProfile(null);
+  const handleLogout = async () => {
+    try {
+      await mockAuth.signOut();
+    } finally {
+      StorageService.clearProfile();
+      setCurrentUser(null);
+      setProfile(null);
+      setView('home');
+    }
   };
 
   const handleStartRoutine = () => {
@@ -325,52 +393,104 @@ const App: React.FC = () => {
     if (!profile.customSchedule) return t.plan.rest;
     const plan = profile.customSchedule[todayKey];
     if (!plan || plan.type === 'REST') return t.plan.rest;
-    const workout = PRESET_WORKOUTS.find(p => p.id === plan.presetWorkoutId);
-    return workout ? workout.title[lang] : "Workout";
+    const workout = PRESET_WORKOUTS.find(p => p.id === plan.presetWorkoutId)
+      || safeStartTodayRoutine(profile).preset;
+    return workout.title[lang];
   }, [profile, lang, t]);
-const handleResetPassword = async () => {
-    if (!newPassword || !confirmPassword) return alert('Preencha ambos os campos');
-    if (newPassword !== confirmPassword) return alert('As senhas não coincidem');
-    if (newPassword.length < 6) return alert('Mínimo 6 caracteres');
+const resetCopy = {
+    title: lang === Language.PT ? 'Nova senha' : lang === Language.ES ? 'Nueva contraseña' : 'New password',
+    subtitle: lang === Language.PT ? 'Escolha uma senha com pelo menos 8 caracteres.' : lang === Language.ES ? 'Elige una contraseña de al menos 8 caracteres.' : 'Choose a password with at least 8 characters.',
+    checking: lang === Language.PT ? 'Validando link de recuperação…' : lang === Language.ES ? 'Validando enlace de recuperación…' : 'Checking recovery link…',
+    expired: lang === Language.PT ? 'Este link expirou ou já foi usado. Solicite um novo link na tela de login.' : lang === Language.ES ? 'Este enlace caducó o ya se usó. Solicita uno nuevo en la pantalla de acceso.' : 'This link expired or was already used. Request a new link on the login screen.',
+    empty: lang === Language.PT ? 'Preencha os dois campos.' : lang === Language.ES ? 'Completa ambos campos.' : 'Fill in both fields.',
+    tooShort: lang === Language.PT ? 'Use pelo menos 8 caracteres.' : lang === Language.ES ? 'Usa al menos 8 caracteres.' : 'Use at least 8 characters.',
+    mismatch: lang === Language.PT ? 'As senhas não coincidem.' : lang === Language.ES ? 'Las contraseñas no coinciden.' : 'Passwords do not match.',
+    genericError: lang === Language.PT ? 'Não foi possível alterar a senha. Solicite um novo link e tente novamente.' : lang === Language.ES ? 'No se pudo cambiar la contraseña. Solicita un enlace nuevo e inténtalo otra vez.' : 'Could not change the password. Request a new link and try again.',
+    success: lang === Language.PT ? 'Senha alterada. Entre novamente com a nova senha.' : lang === Language.ES ? 'Contraseña cambiada. Accede otra vez con la nueva contraseña.' : 'Password changed. Sign in again with your new password.',
+    confirm: lang === Language.PT ? 'Confirmar senha' : lang === Language.ES ? 'Confirmar contraseña' : 'Confirm password',
+    again: lang === Language.PT ? 'Digite novamente' : lang === Language.ES ? 'Escríbela otra vez' : 'Type it again',
+    cancel: lang === Language.PT ? 'Cancelar' : lang === Language.ES ? 'Cancelar' : 'Cancel',
+    submit: lang === Language.PT ? 'Alterar senha' : lang === Language.ES ? 'Cambiar contraseña' : 'Change password',
+    back: lang === Language.PT ? 'Voltar ao login' : lang === Language.ES ? 'Volver al acceso' : 'Back to login',
+  };
+
+  const leavePasswordRecovery = async () => {
+    await supabase.auth.signOut().catch(() => undefined);
+    StorageService.clearProfile();
+    setProfile(null);
+    setCurrentUser(null);
+    setResetPasswordMode(false);
+    setResetStatus('idle');
+    setNewPassword('');
+    setConfirmPassword('');
+    window.history.replaceState({}, document.title, '/app');
+  };
+
+  const handleResetPassword = async () => {
+    const validation = validateNewPassword(newPassword, confirmPassword);
+    if (validation) {
+      setResetMessage(validation === 'empty' ? resetCopy.empty : validation === 'too_short' ? resetCopy.tooShort : resetCopy.mismatch);
+      return;
+    }
+    setResetStatus('submitting');
+    setResetMessage(null);
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
-      alert('Senha alterada com sucesso!');
-      setResetPasswordMode(false);
+      setResetStatus('success');
+      setResetMessage(resetCopy.success);
       setNewPassword('');
       setConfirmPassword('');
-      window.location.hash = '';
-    } catch (e: any) {
-      alert('Erro ao alterar senha: ' + (e.message || 'tente novamente'));
+      // Do not keep the recovery session: require a fresh login with the new
+      // password and revoke other sessions where Supabase supports it.
+      await supabase.auth.signOut({ scope: 'global' }).catch(() => supabase.auth.signOut().catch(() => undefined));
+      StorageService.clearProfile();
+      setProfile(null);
+      setCurrentUser(null);
+      window.history.replaceState({}, document.title, '/app');
+    } catch {
+      setResetStatus('error');
+      setResetMessage(resetCopy.genericError);
     }
   };
-  // Modal de reset password - deve aparecer mesmo sem login
+
   if (resetPasswordMode) return (
     <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6">
       <div className="bg-slate-900 rounded-3xl p-8 max-w-md w-full space-y-6 border-2 border-slate-800">
         <div className="text-center space-y-2">
           <Key size={40} className="text-indigo-400 mx-auto" />
-          <h2 className="text-2xl font-black text-white">Nova Senha</h2>
-          <p className="text-sm text-slate-400">Escolha uma senha forte</p>
+          <h2 className="text-2xl font-black text-white">{resetCopy.title}</h2>
+          <p className="text-sm text-slate-400">{resetCopy.subtitle}</p>
         </div>
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs font-bold uppercase text-slate-400 ml-2">Nova Senha</label>
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full bg-slate-800 border-2 border-slate-700 p-4 rounded-xl text-white outline-none focus:border-indigo-500 mt-1" placeholder="Mínimo 6 caracteres" />
+        {resetStatus === 'checking' && <p role="status" className="text-center text-sm font-bold text-indigo-300">{resetCopy.checking}</p>}
+        {(resetMessage || resetStatus === 'error') && (
+          <p role="alert" className={`rounded-2xl border p-4 text-center text-sm font-bold ${resetStatus === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-200'}`}>
+            {resetMessage || resetCopy.expired}
+          </p>
+        )}
+        {resetStatus !== 'checking' && resetStatus !== 'success' && (
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="new-password" className="text-xs font-bold uppercase text-slate-400 ml-2">{resetCopy.title}</label>
+              <input id="new-password" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full bg-slate-800 border-2 border-slate-700 p-4 rounded-xl text-white outline-none focus:border-indigo-500 mt-1" placeholder={resetCopy.tooShort} />
+            </div>
+            <div>
+              <label htmlFor="confirm-password" className="text-xs font-bold uppercase text-slate-400 ml-2">{resetCopy.confirm}</label>
+              <input id="confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full bg-slate-800 border-2 border-slate-700 p-4 rounded-xl text-white outline-none focus:border-indigo-500 mt-1" placeholder={resetCopy.again} />
+            </div>
           </div>
-          <div>
-            <label className="text-xs font-bold uppercase text-slate-400 ml-2">Confirmar Senha</label>
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full bg-slate-800 border-2 border-slate-700 p-4 rounded-xl text-white outline-none focus:border-indigo-500 mt-1" placeholder="Digite novamente" />
-          </div>
-        </div>
+        )}
         <div className="flex gap-3">
-          <button onClick={() => { setResetPasswordMode(false); window.location.hash = ''; }} className="flex-1 p-4 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-white transition-colors">Cancelar</button>
-          <button onClick={handleResetPassword} className="flex-1 p-4 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold text-white transition-colors">Alterar Senha</button>
+          <button onClick={() => void leavePasswordRecovery()} className="flex-1 p-4 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-white transition-colors">{resetStatus === 'success' || resetStatus === 'error' ? resetCopy.back : resetCopy.cancel}</button>
+          {resetStatus !== 'success' && (
+            <button disabled={resetStatus === 'checking' || resetStatus === 'submitting'} onClick={handleResetPassword} className="flex-1 p-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-xl font-bold text-white transition-colors">{resetCopy.submit}</button>
+          )}
         </div>
       </div>
     </div>
   );
 
+  if (authLoading) return <SyncLoader lang={lang} />;
   if (!currentUser) return <Login lang={lang} setLang={setLang} onAuth={handleAuthSuccess} />;
   if (isSyncing && !profile) return <SyncLoader lang={lang} />;
   // Force onboarding ONLY if profile doesn't exist (first time user)
@@ -389,13 +509,13 @@ const handleResetPassword = async () => {
 
 
 
-  const isFullPage = ['coach', 'workout_active', 'workout_completed'].includes(view);
+  const isFullPage = ['workout_active', 'workout_completed'].includes(view);
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-50 font-sans pb-24 selection:bg-indigo-500/30">
       {!isFullPage && (
         <header className="px-6 py-5 bg-slate-800 border-b border-slate-700/50 flex justify-between items-center sticky top-0 z-40">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setView('home')}>
+          <div className="flex items-center gap-2" onClick={() => setView('home')}>
             <img src="/logo-text.png" alt="MyFitRout" className="h-6 w-auto" />
 
           </div>
@@ -417,55 +537,8 @@ const handleResetPassword = async () => {
 
 
       <main className={isFullPage ? "" : "max-w-md mx-auto p-5 pb-24"}>
-        {/* Trial Banner */}
-        {trialRemaining && !trialRemaining.expired && (
-          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-indigo-600 text-white px-5 py-2 rounded-full shadow-xl shadow-indigo-500/30 text-xs font-bold animate-pulse whitespace-nowrap border border-indigo-400 flex items-center gap-2">
-            <span className="text-indigo-200">🔥 {lang === Language.PT ? 'Teste Grátis: ' : 'Free Trial: '}</span>
-            <span className="text-white text-sm font-black tracking-widest font-mono">
-              {trialRemaining.d}d {String(trialRemaining.h).padStart(2, '0')}h {String(trialRemaining.m).padStart(2, '0')}m
-            </span>
-            <span className="text-indigo-200">{lang === Language.PT ? 'restantes' : 'left'}</span>
-          </div>
-        )}
         {view === 'home' && (
           <div className="space-y-6 animate-in fade-in">
-            <section className="bg-gradient-to-br from-indigo-600 to-indigo-800 p-8 rounded-[40px] text-white shadow-2xl relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-4 opacity-10 rotate-12"><Trophy size={120} /></div>
-              <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">{t.home.welcome}, {profile.name.split(' ')[0]}</p>
-              <h2 className="text-3xl font-black mb-6">{t.home.focusPerformance}</h2>
-              <div className="bg-white/10 p-5 rounded-3xl backdrop-blur-sm flex justify-between items-center border border-white/5">
-                <div>
-                  <p className="text-[10px] uppercase font-black opacity-50">{t.home.consistency}</p>
-                  <p className="text-2xl font-black mb-1">{profile.completedDays.length} {t.home.days}</p>
-                  <p className="text-[9px] font-black uppercase text-indigo-200 tracking-widest bg-white/10 inline-block px-2 py-0.5 rounded border border-white/10">
-                    {profile.completedDays.filter(d => d.startsWith(new Date().getFullYear().toString())).length} {t.home.in} {new Date().getFullYear()}
-                  </p>
-                </div>
-                <button onClick={() => {
-                  const today = new Date().toISOString().split('T')[0];
-                  if (!profile.completedDays.includes(today)) saveProfile({ ...profile, completedDays: [...profile.completedDays, today] });
-                }} className="bg-white text-indigo-700 px-5 py-3 rounded-2xl font-black text-xs uppercase shadow-lg active:scale-95 transition-all">
-                  {profile.completedDays.includes(new Date().toISOString().split('T')[0]) ? <Check /> : t.home.checkIn}
-                </button>
-              </div>
-            </section>
-
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                onClick={() => setWaterModalOpen(true)}
-                className="text-left bg-slate-800 p-0 rounded-[35px] overflow-hidden border border-slate-700/50 hover:border-blue-400 transition-all"
-              >
-                <MetricBox icon={Droplets} label={t.home.water} value={`${metrics.currentWater}/${metrics.waterTarget}ml`} color="text-blue-400" />
-              </button >
-
-              <button
-                onClick={() => setView('nutrition')}
-                className="text-left bg-slate-800 p-0 rounded-[35px] overflow-hidden border border-slate-700/50 hover:border-orange-400 transition-all"
-              >
-                <MetricBox icon={Utensils} label={t.home.nutrition} value={`${metrics.currentCalories}/${metrics.target}kcal`} color="text-orange-400" />
-              </button>
-            </div >
-
             <section className="bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 shadow-xl">
 
 
@@ -482,7 +555,7 @@ const handleResetPassword = async () => {
                 const tags = plan?.focusTags || (plan?.presetWorkoutId ? PRESET_WORKOUTS.find(p => p.id === plan.presetWorkoutId)?.tags : []);
 
                 return (
-                  <button onClick={() => isRest ? setView('catalog') : handleStartRoutine()} className={`w-full p-6 rounded-3xl flex justify-between items-center shadow-lg transition-all group ${isRest ? 'bg-slate-700/50 hover:bg-slate-700' : 'bg-indigo-600 hover:bg-indigo-500'}`}>
+                  <button onClick={() => isRest ? setView('schedule_manager') : handleStartRoutine()} className={`w-full p-6 rounded-3xl flex justify-between items-center shadow-lg transition-all group ${isRest ? 'bg-slate-700/50 hover:bg-slate-700' : 'bg-indigo-600 hover:bg-indigo-500'}`}>
                     <div>
                       <span className={`font-black uppercase tracking-tight text-lg block ${isRest ? 'opacity-50' : 'text-white'}`}>{isRest ? t.home.restDay : t.home.startWorkout}</span>
                       {!isRest && tags && tags.length > 0 && (
@@ -497,6 +570,36 @@ const handleResetPassword = async () => {
                   </button>
                 );
               })()}
+            </section>
+
+            <section className="bg-gradient-to-br from-indigo-600 to-indigo-800 p-8 rounded-[40px] text-white shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 p-4 opacity-10 rotate-12"><Trophy size={120} /></div>
+              <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">{t.home.welcome}, {profile.name.split(' ')[0]}</p>
+              <h2 className="text-3xl font-black mb-6">{t.home.focusPerformance}</h2>
+              <div className="bg-white/10 p-5 rounded-3xl backdrop-blur-sm flex justify-between items-center border border-white/5">
+                <div>
+                  <p className="text-[10px] uppercase font-black opacity-50">{t.home.consistency}</p>
+                  <p className="text-2xl font-black mb-1">{profile.completedDays.length} {t.home.days}</p>
+                  <p className="text-[9px] font-black uppercase text-indigo-200 tracking-widest bg-white/10 inline-block px-2 py-0.5 rounded border border-white/10">
+                    {profile.completedDays.filter(d => d.startsWith(new Date().getFullYear().toString())).length} {t.home.in} {new Date().getFullYear()}
+                  </p>
+                  {(() => {
+                    const now = new Date();
+                    const monday = new Date(now);
+                    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+                    monday.setHours(0, 0, 0, 0);
+                    const completedThisWeek = profile.completedDays.filter((day) => new Date(`${day}T12:00:00`) >= monday).length;
+                    const planned = Math.max(profile.trainingDays?.length || 0, 1);
+                    return <p className="mt-2 text-xs font-black text-white">{lang === Language.PT ? 'Semana' : lang === Language.ES ? 'Semana' : 'Week'} {Math.min(completedThisWeek, planned)}/{planned}</p>;
+                  })()}
+                </div>
+                <button onClick={() => {
+                  const today = new Date().toISOString().split('T')[0];
+                  if (!profile.completedDays.includes(today)) saveProfile({ ...profile, completedDays: [...profile.completedDays, today] });
+                }} className="bg-white text-indigo-700 px-5 py-3 rounded-2xl font-black text-xs uppercase shadow-lg active:scale-95 transition-all">
+                  {profile.completedDays.includes(new Date().toISOString().split('T')[0]) ? <Check /> : t.home.checkIn}
+                </button>
+              </div>
             </section>
 
             <button onClick={() => setView('schedule_manager')} className="w-full bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 flex items-center justify-between group hover:border-indigo-500 transition-all">
@@ -536,17 +639,29 @@ const handleResetPassword = async () => {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="text-[10px] font-black uppercase opacity-40">{t.membership.status}</p>
-                    <p className={`text-xl font-black ${profile.subscriptionActive ? 'text-green-400' : 'text-rose-400'}`}>
-                      {profile.subscriptionActive ? t.membership.active : t.membership.inactive}
+                    <p className={`text-xl font-black ${profile.subscriptionActive ? 'text-green-400' : profile.subscriptionPendingPlan ? 'text-amber-400' : 'text-rose-400'}`}>
+                      {profile.subscriptionActive
+                        ? t.membership.active
+                        : profile.subscriptionPendingPlan
+                          ? (lang === Language.PT ? 'Pagamento pendente de confirmação' : lang === Language.ES ? 'Pago pendiente de confirmación' : 'Payment pending confirmation')
+                          : t.membership.inactive}
                     </p>
                   </div>
                   <div className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400"><Sparkles size={24} /></div>
                 </div>
 
+                <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-sm font-bold text-emerald-100">
+                  {lang === Language.PT
+                    ? 'Beta gratuita, sem cartão. Os valores abaixo são referência do preço futuro; checkout e trial com cartão ficam desativados até a validação.'
+                    : lang === Language.ES
+                      ? 'Beta gratuita, sin tarjeta. Los valores siguientes son referencia del precio futuro; checkout y prueba con tarjeta quedan desactivados hasta la validación.'
+                      : 'Free beta, no card required. Prices below are future-price references; checkout and card trial stay disabled until validation.'}
+                </div>
+
                 <div className="space-y-8">
                   {/* 1. PLANO ESSENCIAL */}
-                  <div onClick={() => setPendingPlan({ name: `${t.membership.plans.essential} (${t.membership.monthly})`, price: PRICES[currency].essential, type: SubscriptionPlan.ESSENTIAL })}
-                    className={`p-6 rounded-3xl border-2 cursor-pointer transition-all ${profile.subscription === SubscriptionPlan.ESSENTIAL ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-700 bg-slate-900/50 hover:bg-slate-800'}`}>
+                  <div
+                    className={`p-6 rounded-3xl border-2 transition-all ${profile.subscription === SubscriptionPlan.ESSENTIAL ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-700 bg-slate-900/50 hover:bg-slate-800'}`}>
                     <div className="flex justify-between items-start mb-2">
                       <div>
                         <span className="text-[10px] font-black uppercase text-indigo-400 bg-indigo-500/10 px-2 py-1 rounded mb-2 inline-block">{t.membership.plans.founder}</span>
@@ -565,8 +680,8 @@ const handleResetPassword = async () => {
                   </div>
 
                   {/* 2. PLANO PRO */}
-                  <div onClick={() => setPendingPlan({ name: `${t.membership.plans.pro} (${t.membership.monthly})`, price: PRICES[currency].pro, type: SubscriptionPlan.PRO_MONTHLY })}
-                    className={`relative p-6 rounded-3xl border-2 border-indigo-500 bg-gradient-to-br from-indigo-900/80 to-slate-900 cursor-pointer hover:scale-[1.02] transition-all shadow-xl shadow-indigo-500/10`}>
+                  <div
+                    className={`relative p-6 rounded-3xl border-2 border-indigo-500 bg-gradient-to-br from-indigo-900/80 to-slate-900 hover:scale-[1.02] transition-all shadow-xl shadow-indigo-500/10`}>
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-black uppercase px-3 py-1 rounded-full shadow-lg">
                       {t.membership.plans.moreComplete}
                     </div>
@@ -578,7 +693,7 @@ const handleResetPassword = async () => {
                       <div className="text-right">
                         <span className="text-xs font-bold text-slate-500 line-through block">{PRICES[currency].fullPro}</span>
                         <span className="text-3xl font-black text-white">{PRICES[currency].pro}</span>
-                        <span className="text-[10px] font-bold text-slate-500 block">/{t.membership.monthly} (50% OFF)</span>
+                        <span className="text-[10px] font-bold text-slate-500 block">/{t.membership.monthly}</span>
                       </div>
                     </div>
                     <p className="text-xs text-indigo-200 font-bold mb-4">{t.membership.metrics}</p>
@@ -586,13 +701,6 @@ const handleResetPassword = async () => {
                       <li className="text-[10px] font-bold text-white flex items-center gap-2"><Check size={12} className="text-amber-400" /> {t.aiAssistant} Pro</li>
                       <li className="text-[10px] font-bold text-white flex items-center gap-2"><Check size={12} className="text-amber-400" /> {t.plan.weeklyRoutine} +</li>
                     </ul>
-
-                    {/* 3. TEST DRIVE */}
-                    <div onClick={(e) => { e.stopPropagation(); setPendingPlan({ name: 'Test Drive (7 Days)', price: PRICES[currency].test, type: SubscriptionPlan.TEST_PRO }); }}
-                      className="mt-4 bg-white/10 p-3 rounded-xl text-center border border-white/10 hover:bg-white/20 transition-all">
-                      <p className="text-[10px] font-black uppercase text-white mb-1">{t.membership.plans.stillDoubt}</p>
-                      <p className="text-xs font-black text-indigo-300">{t.membership.plans.testPro} - {PRICES[currency].test}</p>
-                    </div>
                   </div>
 
                   {/* ANUAL SECTION */}
@@ -601,8 +709,8 @@ const handleResetPassword = async () => {
 
                     <div className="grid grid-cols-2 gap-3">
                       {/* 4. ANUAL BASIC */}
-                      <div onClick={() => setPendingPlan({ name: `${t.membership.plans.essential} (${t.membership.annual})`, price: PRICES[currency].essentialAnnual, type: SubscriptionPlan.ESSENTIAL_ANNUAL })}
-                        className="bg-slate-900 p-4 rounded-2xl border border-slate-700 hover:border-indigo-500 transition-all cursor-pointer text-center">
+                      <div
+                        className="bg-slate-900 p-4 rounded-2xl border border-slate-700 hover:border-indigo-500 transition-all text-center">
                         <p className="text-[9px] font-black uppercase text-green-400 mb-1">{t.membership.plans.save33}</p>
                         <p className="text-sm font-black text-slate-300 mb-1">{t.membership.plans.essentialAnnual}</p>
                         <p className="text-lg font-black text-white">{PRICES[currency].essentialAnnual}</p>
@@ -610,8 +718,8 @@ const handleResetPassword = async () => {
                       </div>
 
                       {/* 5. ANUAL PRO */}
-                      <div onClick={() => setPendingPlan({ name: `${t.membership.plans.pro} (${t.membership.annual})`, price: PRICES[currency].proAnnual, type: SubscriptionPlan.PRO_ANNUAL })}
-                        className="bg-gradient-to-b from-indigo-900 to-slate-900 p-4 rounded-2xl border border-indigo-500/50 hover:border-amber-400 transition-all cursor-pointer text-center relative overflow-hidden">
+                      <div
+                        className="bg-gradient-to-b from-indigo-900 to-slate-900 p-4 rounded-2xl border border-indigo-500/50 hover:border-amber-400 transition-all text-center relative overflow-hidden">
                         <div className="absolute top-0 right-0 bg-amber-500 text-black text-[8px] font-black px-2 py-0.5 rounded-bl-lg">{t.membership.plans.bestTag}</div>
                         <p className="text-[9px] font-black uppercase text-amber-400 mb-1">{t.membership.plans.bestValue}</p>
                         <p className="text-sm font-black text-white mb-1">{t.membership.plans.proAnnual}</p>
@@ -622,95 +730,12 @@ const handleResetPassword = async () => {
                   </div>
                 </div>
 
-                {pendingPlan && (
-                  <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-6 animate-in fade-in" onClick={() => setPendingPlan(null)}>
-                    <div className="bg-slate-800 p-8 rounded-[40px] border border-indigo-500/50 text-center max-w-sm w-full shadow-2xl space-y-6" onClick={e => e.stopPropagation()}>
-                      <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center mx-auto text-white shadow-lg shadow-indigo-500/20">
-                        <CreditCard size={32} />
-                      </div>
-                      <div>
-                        <h3 className="text-xl font-black uppercase text-white mb-2">Finalizar Assinatura</h3>
-                        <p className="text-sm text-slate-400 font-medium">
-                          {currency === 'BRL'
-                            ? <span>Checkout seguro via <strong>LastLink</strong> (Pix/Cartão)</span>
-                            : <span>Secure checkout via <strong>Revolut</strong> (Global)</span>
-                          }
-                        </p>
-                      </div>
-                      <div className="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                        <p className="text-[10px] font-black uppercase text-slate-500">Valor do Plano</p>
-                        <p className="text-3xl font-black text-white">{pendingPlan.price}</p>
-                      </div>
-                      <div className="space-y-3">
-                        <button
-                          onClick={() => {
-                            // ===========================================
-                            // 🇧🇷 LASTLINK (BRASIL)
-                            // ===========================================
-                            if (currency === 'BRL') {
-                              const LASTLINK_URLS: Record<string, string> = {
-                                [SubscriptionPlan.ESSENTIAL]: "https://lastlink.com/p/CD85C185A/checkout-payment/",
-                                [SubscriptionPlan.ESSENTIAL_ANNUAL]: "https://lastlink.com/p/C00235787/checkout-payment/",
-                                [SubscriptionPlan.PRO_MONTHLY]: "https://lastlink.com/p/C3A4ECD3D/checkout-payment/",
-                                [SubscriptionPlan.PRO_ANNUAL]: "https://lastlink.com/p/C35F0D49B/checkout-payment/",
-                                [SubscriptionPlan.TEST_PRO]: "https://lastlink.com/p/CD7968A27/checkout-payment/"
-                              };
-                              const targetUrl = LASTLINK_URLS[pendingPlan.type] || "https://lastlink.com/p/C3A4ECD3D/checkout-payment/";
-                              window.open(targetUrl, '_blank');
-                            }
-                            // ===========================================
-                            // 🌍 REVOLUT (GLOBAL)
-                            // ===========================================
-                            else {
-                              // ===========================================
-                              // 🌍 REVOLUT (GLOBAL/EUR) Logic
-                              // ===========================================
-                              const REVOLUT_MAP: any = {
-                                EUR: {
-                                  [SubscriptionPlan.ESSENTIAL]: "https://checkout.revolut.com/pay/e4aad20a-068b-49e9-adb6-bb48e09da1de",
-                                  [SubscriptionPlan.PRO_MONTHLY]: "https://checkout.revolut.com/pay/44bfee78-ac75-4c1b-a3e0-2639be29ef4f",
-                                  [SubscriptionPlan.ESSENTIAL_ANNUAL]: "https://checkout.revolut.com/pay/f5514a23-333a-403d-8899-a0458433d466",
-                                  [SubscriptionPlan.PRO_ANNUAL]: "https://checkout.revolut.com/pay/3c4dd027-3d72-4c3c-bc75-e264d8f9360f",
-                                  [SubscriptionPlan.TEST_PRO]: "https://checkout.revolut.com/pay/be2ef2b1-2774-47ed-ac96-316e8f524238",
-                                },
-                                USD: {
-                                  [SubscriptionPlan.ESSENTIAL]: "https://checkout.revolut.com/pay/c08ffc90-35fe-4701-8029-7a947c0ae1bb",
-                                  [SubscriptionPlan.PRO_MONTHLY]: "https://checkout.revolut.com/pay/120ecee5-fb51-4ccf-b8f4-de6ca59df310",
-                                  [SubscriptionPlan.ESSENTIAL_ANNUAL]: "https://checkout.revolut.com/pay/4c7f4d85-413f-455a-a753-7c7be9535103",
-                                  [SubscriptionPlan.PRO_ANNUAL]: "https://checkout.revolut.com/pay/71190496-e02a-4ebf-bacc-f22bde2e0da1",
-                                  [SubscriptionPlan.TEST_PRO]: "https://checkout.revolut.com/pay/371c21b0-020e-4bbf-bc5a-4b2e1cd179fc"
-                                }
-                              };
-
-                              const currencyMap = REVOLUT_MAP[currency] || REVOLUT_MAP['USD'];
-                              const targetUrl = currencyMap[pendingPlan.type];
-
-                              if (targetUrl) {
-                                trackEvent('Begin Checkout', { currency, plan: pendingPlan.type, price: pendingPlan.price });
-                                logCheckoutAttempt(profile.id, pendingPlan.type, pendingPlan.price, currency);
-                                window.open(targetUrl, '_blank');
-                              } else {
-                                console.error('Link still missing despite update:', currency, pendingPlan.type);
-                                alert("Erro temporário: Link indisponível.");
-                              }
-                            }
-
-                            // Optimistically activate (demo feedback)
-                            saveProfile({ ...profile, subscription: pendingPlan.type, subscriptionActive: true });
-                            setPendingPlan(null);
-                          }}
-                          className="w-full bg-emerald-500 hover:bg-emerald-400 text-white font-black uppercase py-4 rounded-xl shadow-lg shadow-emerald-500/20 active:scale-95 transition-all"
-                        >
-                          Ir para Pagamento
-                        </button>
-                        <button onClick={() => setPendingPlan(null)} className="text-xs font-bold text-slate-500 hover:text-white uppercase py-2">Cancelar</button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {profile.subscriptionActive && (
-                  <button onClick={() => saveProfile({ ...profile, subscriptionActive: false, subscription: SubscriptionPlan.NONE })} className="w-full p-4 rounded-2xl border border-rose-500/30 text-rose-500 font-black text-xs uppercase hover:bg-rose-500/10 transition-all">
+                  <button onClick={() => alert(lang === Language.PT
+                    ? 'Para cancelar, use o provedor onde assinou ou fale com o suporte. O app não altera a assinatura sem confirmação do provedor.'
+                    : lang === Language.ES
+                      ? 'Para cancelar, usa el proveedor donde te suscribiste o contacta con soporte. La app no cambia la suscripción sin confirmación del proveedor.'
+                      : 'To cancel, use the provider where you subscribed or contact support. The app does not change subscriptions without provider confirmation.')} className="w-full p-4 rounded-2xl border border-rose-500/30 text-rose-500 font-black text-xs uppercase hover:bg-rose-500/10 transition-all">
                     {t.membership.cancel}
                   </button>
                 )}
@@ -728,14 +753,8 @@ const handleResetPassword = async () => {
                   <button onClick={() => setView('settings')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 text-slate-400 hover:text-white transition-colors">
                     <SettingsIcon size={16} />
                   </button>
-                  <button onClick={() => setShareModalOpen(true)} className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400 transition-all hover:bg-indigo-500 hover:text-white">
-                    <Share2 size={16} />
-                  </button>
                   <button onClick={() => setView('membership')} className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400 transition-all">
                     <CreditCard size={16} />
-                  </button>
-                  <button onClick={() => setView('exercise_library')} className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400 transition-all">
-                    <BookOpen size={16} />
                   </button>
                   <button onClick={() => setIsEditingProfile(!isEditingProfile)} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 text-slate-400">
                     {isEditingProfile ? <X size={16} /> : <Edit3 size={16} />}
@@ -760,19 +779,6 @@ const handleResetPassword = async () => {
                     <MetricCard icon={Scale} label={t.profile.weight} value={`${profile.weight}kg`} />
                     <MetricCard icon={Target} label={t.metrics.label} value={`${metrics.target}kcal`} hint={t.metrics.tdeeHint} />
                   </div>
-
-                  <button onClick={() => setView('progress')} className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 p-6 rounded-[35px] flex items-center justify-between group hover:scale-[1.02] transition-all shadow-xl">
-                    <div className="flex items-center gap-4">
-                      <div className="p-3 bg-white/10 rounded-2xl">
-                        <TrendingUp size={24} />
-                      </div>
-                      <div className="text-left">
-                        <p className="font-black uppercase text-sm tracking-widest">{t.profile.progressBtn}</p>
-                        <p className="text-[10px] opacity-60 uppercase">{t.profile.statsSubtitle}</p>
-                      </div>
-                    </div>
-                    <Trophy size={20} className="opacity-60 group-hover:opacity-100 transition-opacity" />
-                  </button>
 
                   <div className="bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 flex flex-col gap-4">
                     <button onClick={handleLogout} className="w-full p-5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 font-black flex items-center justify-center gap-3 uppercase text-xs">
@@ -840,6 +846,11 @@ const handleResetPassword = async () => {
                       </select>
                     </div>
                   </div>
+                  <div className="rounded-3xl border border-indigo-500/30 bg-indigo-500/10 p-5 space-y-4">
+                    <p className="text-xs font-black uppercase tracking-widest text-indigo-300">{lang === Language.PT ? 'Refinar meu plano' : lang === Language.ES ? 'Refinar mi plan' : 'Refine my plan'}</p>
+                    <p className="text-xs font-bold text-slate-300">{lang === Language.PT ? 'Peso, altura, objetivo, atividade e limitações ajudam a individualizar a rota depois do primeiro treino.' : lang === Language.ES ? 'Peso, altura, objetivo, actividad y limitaciones ayudan a individualizar la ruta después del primer entrenamiento.' : 'Weight, height, goal, activity and limitations help individualize the route after the first workout.'}</p>
+                    <input defaultValue={profile.injuries || ''} onBlur={(e) => saveProfile({ ...profile, injuries: e.target.value.trim() || undefined, onboardingLayer: 'REFINEMENT' })} placeholder={lang === Language.PT ? 'Dor ou limitação relevante (opcional)' : lang === Language.ES ? 'Dolor o limitación relevante (opcional)' : 'Relevant pain or limitation (optional)'} className="w-full bg-slate-900 border border-slate-700 p-4 rounded-2xl outline-none focus:border-indigo-500 font-bold" />
+                  </div>
                   <button onClick={() => setIsEditingProfile(false)} className="w-full bg-indigo-600 py-6 rounded-3xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2">
                     <Save size={20} /> {t.profile.save}
                   </button>
@@ -857,52 +868,7 @@ const handleResetPassword = async () => {
               theme={theme}
               setTheme={setTheme}
               onBack={() => setView('me')}
-              onApiTester={() => setView('api_tester')}
-              userRole={profile?.role}
             />
-          )
-        }
-
-        {
-          view === 'api_tester' && (
-            <ApiTester
-              lang={lang}
-              onBack={() => setView('settings')}
-            />
-          )
-        }
-
-        {
-          view === 'coach' && (
-            <CoachChat
-              profile={profile}
-              lang={lang}
-              onBack={() => setView('home')}
-              onUpgrade={() => setView('membership')}
-              onShare={() => setShareModalOpen(true)}
-              onAddExercise={(exerciseName) => {
-                alert(`Solicitação para adicionar exercício: ${exerciseName}`);
-              }}
-            />
-          )
-        }
-
-
-
-        {
-          view === 'progress' && (
-            <div className="space-y-4">
-              <button onClick={() => setView('me')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 flex items-center gap-2 font-black text-xs opacity-60 mx-6">
-                <ChevronLeft size={16} /> {t.nutrition.back}
-              </button>
-              <ProgressDashboard profile={profile} lang={lang} />
-            </div>
-          )
-        }
-
-        {
-          view === 'exercise_library' && (
-            <ExerciseLibrary lang={lang} onBack={() => setView('me')} />
           )
         }
 
@@ -915,9 +881,6 @@ const handleResetPassword = async () => {
                   <h2 className="text-2xl font-black italic uppercase tracking-tighter">{t.plan.title}</h2>
                   <p className="text-xs opacity-50 font-bold uppercase tracking-widest">{t.plan.weeklyRoutine}</p>
                 </div>
-                <button onClick={() => setView('catalog')} className="p-3 bg-indigo-500/10 rounded-2xl border border-indigo-500/30 text-indigo-400 hover:bg-indigo-500 hover:text-white transition-all">
-                  <BookOpen size={20} />
-                </button>
               </div>
 
               <div className="space-y-4 pb-24">
@@ -1089,7 +1052,7 @@ const handleResetPassword = async () => {
         {
           view === 'catalog' && (
             <div className="space-y-4">
-              <button onClick={() => setView(assigningToDay ? 'schedule_manager' : 'coach')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 flex items-center gap-2 font-black text-xs opacity-60"><ChevronLeft size={16} /> {t.nutrition.back}</button>
+              <button onClick={() => setView('schedule_manager')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 flex items-center gap-2 font-black text-xs opacity-60"><ChevronLeft size={16} /> {t.nutrition.back}</button>
               <WorkoutCatalog
                 lang={lang}
                 profile={profile}
@@ -1119,20 +1082,9 @@ const handleResetPassword = async () => {
         }
 
         {
-          view === 'social' && (
-            <div className="space-y-4">
-              <button onClick={() => setView('coach')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 flex items-center gap-2 font-black text-xs opacity-60 mx-6">
-                <ChevronLeft size={16} /> {t.nutrition.back}
-              </button>
-              <SocialLeaderboard />
-            </div>
-          )
-        }
-
-        {
           view === 'workout_summary' && selectedWorkout && (
             <div className="space-y-4 animate-in slide-in-from-right-10">
-              <button onClick={() => setView('catalog')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 flex items-center gap-2 font-black text-xs opacity-60"><ChevronLeft size={16} /> {t.nutrition.back}</button>
+              <button onClick={() => setView('schedule_manager')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 flex items-center gap-2 font-black text-xs opacity-60"><ChevronLeft size={16} /> {t.nutrition.back}</button>
               < WorkoutSummary
                 workout={selectedWorkout as PresetWorkout}
                 lang={lang}
@@ -1198,27 +1150,16 @@ const handleResetPassword = async () => {
         }
       </main >
 
-      <DebugConsole />
       <Analytics />
       <SpeedInsights />
-
-      {
-        shareModalOpen && profile && (
-          <SocialShareModal
-            profile={profile}
-            lang={lang}
-            onClose={() => setShareModalOpen(false)}
-          />
-        )
-      }
 
       {
         !isFullPage && (
           <nav className="fixed bottom-0 left-0 right-0 bg-slate-900/40 backdrop-blur-xl border-t border-white/5 px-8 py-5 flex justify-between items-center max-w-md mx-auto z-40 rounded-t-[45px]">
             <NavBtn icon={Flame} label={t.tabs.home} active={view === 'home'} onClick={() => setView('home')} />
             <NavBtn icon={Calendar} label={t.tabs.plan} active={view === 'schedule_manager' || view === 'catalog' || view === 'exercises'} onClick={() => setView('schedule_manager')} />
-            <NavBtn icon={MessageCircle} label={t.tabs.coach} active={view === 'coach'} onClick={() => setView('coach')} />
-            <NavBtn icon={User} label={t.tabs.profile} active={view === 'me' || view === 'membership' || view === 'progress' || view === 'nutrition' || view === 'social'} onClick={() => setView('me')} />
+            <NavBtn icon={Utensils} label={t.home.nutrition} active={view === 'nutrition'} onClick={() => setView('nutrition')} />
+            <NavBtn icon={User} label={t.tabs.profile} active={view === 'me' || view === 'membership'} onClick={() => setView('me')} />
           </nav>
         )
       }
@@ -1351,19 +1292,17 @@ const Login: React.FC<any> = ({ lang, setLang, onAuth }) => {
   };
 
   const handleRecovery = async () => {
-    if (!email) return alert(t.system.enterEmail);
+    if (!isPlausibleEmail(email)) return alert(t.system.enterEmail);
     setLoading(true);
+    setMessage(null);
     try {
-      await mockAuth.resetPassword(email);
-      setMessage(t.login.successReset);
-      setTimeout(() => {
-        setMessage(null);
-        setMode('signIn');
-      }, 3000);
-    } catch (e) {
-      alert(t.system.sendLinkError);
+      await mockAuth.resetPassword(email, lang);
+    } catch {
+      // Intentionally identical UI for existing/non-existing accounts and
+      // provider failures, so the form cannot be used to enumerate emails.
     } finally {
       setLoading(false);
+      setMessage(t.login.successReset);
     }
   };
   
@@ -1411,7 +1350,7 @@ const Login: React.FC<any> = ({ lang, setLang, onAuth }) => {
             <label className="text-[10px] font-black uppercase opacity-40 ml-4">{t.login.email}</label>
             <div className="relative">
               <Mail className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-              <input value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-slate-800 border-2 border-slate-700 p-5 pl-14 rounded-3xl outline-none focus:border-indigo-500 font-bold" placeholder="your@email.com" />
+              <input value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-slate-800 border-2 border-slate-700 p-5 pl-14 rounded-3xl outline-none focus:border-indigo-500 font-bold" type="email" autoComplete="email" placeholder="your@email.com" />
             </div>
           </div>
 
@@ -1637,191 +1576,134 @@ const MiniOnboarding: React.FC<{ lang: Language, profile: UserProfile, missingFi
   );
 };
 
-const Onboarding: React.FC<any> = ({ lang, user, setLang, onComplete, existingProfile }) => {
-  const [step, setStep] = useState(1);
-  const [fd, setFd] = useState<any>(existingProfile || {
-    name: '', age: 25, weight: 70, height: 175, gender: Gender.MALE, activityLevel: ActivityLevel.MODERATE,
-    goal: FitnessGoal.HEALTH, level: ExperienceLevel.BEGINNER, trainingDays: ['mon', 'tue', 'wed', 'thu', 'fri'], splitStyle: SplitStyle.FULL_BODY_MIX,
-    country: 'BR'
-  });
+const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile }) => {
+  const [selectedDays, setSelectedDays] = useState<string[]>(existingProfile?.trainingDays?.length ? existingProfile.trainingDays : ['mon', 'wed', 'fri']);
+  const [trainingEnvironment, setTrainingEnvironment] = useState<'GYM' | 'HOME'>(existingProfile?.trainingEnvironment || 'GYM');
+  const [equipmentAccess, setEquipmentAccess] = useState<'FULL_GYM' | 'DUMBBELLS' | 'BODYWEIGHT'>(existingProfile?.equipmentAccess || 'FULL_GYM');
+  const [startingPoint, setStartingPoint] = useState<'STARTING' | 'RETURNING'>('STARTING');
+  const [goal, setGoal] = useState<FitnessGoal>(existingProfile?.goal || FitnessGoal.HEALTH);
+  const [preferredDurationMinutes, setPreferredDurationMinutes] = useState<30 | 45 | 60>(existingProfile?.preferredDurationMinutes || 45);
+  const [limitations, setLimitations] = useState(existingProfile?.injuries || '');
 
-  const t = translations[lang] as any;
+  const copy = {
+    title: lang === Language.PT ? 'Sua rota começa aqui' : lang === Language.ES ? 'Tu ruta empieza aquí' : 'Your route starts here',
+    subtitle: lang === Language.PT ? 'Só o essencial para montar seu primeiro treino. O refinamento vem depois.' : lang === Language.ES ? 'Solo lo esencial para crear tu primer entrenamiento. El refinamiento viene después.' : 'Only the essentials for your first workout. Refinement comes later.',
+    why: lang === Language.PT ? 'Perguntamos para individualizar sua rota — não para te prender num formulário.' : lang === Language.ES ? 'Preguntamos para individualizar tu ruta, no para atraparte en un formulario.' : 'We ask to individualize your route — not to trap you in a form.',
+    days: lang === Language.PT ? 'Quais dias você quer treinar?' : lang === Language.ES ? '¿Qué días quieres entrenar?' : 'Which days do you want to train?',
+    recommendation: lang === Language.PT ? 'Recomendado para começar: 2–3x/semana. Você pode escolher mais; avance com recuperação.' : lang === Language.ES ? 'Recomendado para empezar: 2–3x/semana. Puedes elegir más; progresa con recuperación.' : 'Recommended to start: 2–3x/week. You may choose more; progress with recovery.',
+    place: lang === Language.PT ? 'Onde e com o que você treina?' : lang === Language.ES ? '¿Dónde y con qué entrenas?' : 'Where and with what do you train?',
+    gym: lang === Language.PT ? 'Academia completa' : lang === Language.ES ? 'Gimnasio completo' : 'Full gym',
+    dumbbells: lang === Language.PT ? 'Casa com halteres' : lang === Language.ES ? 'Casa con mancuernas' : 'Home with dumbbells',
+    bodyweight: lang === Language.PT ? 'Casa sem equipamento' : lang === Language.ES ? 'Casa sin equipo' : 'Home, bodyweight',
+    point: lang === Language.PT ? 'Qual é o seu momento?' : lang === Language.ES ? '¿Cuál es tu momento?' : 'Where are you starting from?',
+    starting: lang === Language.PT ? 'Estou começando' : lang === Language.ES ? 'Estoy empezando' : 'I am starting',
+    returning: lang === Language.PT ? 'Estou voltando' : lang === Language.ES ? 'Estoy volviendo' : 'I am returning',
+    goal: lang === Language.PT ? 'Objetivo principal' : lang === Language.ES ? 'Objetivo principal' : 'Main goal',
+    duration: lang === Language.PT ? 'Tempo por treino' : lang === Language.ES ? 'Tiempo por entrenamiento' : 'Time per workout',
+    limitations: lang === Language.PT ? 'Dor ou limitação relevante? (opcional)' : lang === Language.ES ? '¿Dolor o limitación relevante? (opcional)' : 'Relevant pain or limitation? (optional)',
+    limitationsPlaceholder: lang === Language.PT ? 'Ex.: joelho sensível' : lang === Language.ES ? 'Ej.: rodilla sensible' : 'E.g. sensitive knee',
+    finish: lang === Language.PT ? 'Ver meu treino de hoje' : lang === Language.ES ? 'Ver mi entrenamiento de hoy' : 'See today’s workout',
+    chooseDay: lang === Language.PT ? 'Escolha pelo menos um dia.' : lang === Language.ES ? 'Elige al menos un día.' : 'Choose at least one day.',
+  };
+  const dayLabels: Record<string, string> = lang === Language.PT
+    ? { mon: 'Seg', tue: 'Ter', wed: 'Qua', thu: 'Qui', fri: 'Sex', sat: 'Sáb', sun: 'Dom' }
+    : lang === Language.ES
+      ? { mon: 'Lun', tue: 'Mar', wed: 'Mié', thu: 'Jue', fri: 'Vie', sat: 'Sáb', sun: 'Dom' }
+      : { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+  const optionClass = (selected: boolean) => `flex-1 p-4 rounded-3xl border-2 font-black transition-all ${selected ? 'border-indigo-500 bg-indigo-500/10 text-white' : 'border-slate-700 text-slate-400 hover:border-slate-500'}`;
+  const toggleDay = (day: string) => setSelectedDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day]);
 
-  const next = () => setStep(step + 1);
-  const back = () => setStep(step - 1);
+  const finish = () => {
+    if (selectedDays.length === 0) return alert(copy.chooseDay);
+    const trainingDays = DAYS.filter((day) => selectedDays.includes(day));
+    const emailName = String(user.email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
+    const profileBase: UserProfile = {
+      id: user.id,
+      email: user.email,
+      name: existingProfile?.name && existingProfile.name !== 'Novo Usuário' ? existingProfile.name : emailName || 'MyFitRout',
+      role: UserRole.MEMBER,
+      age: existingProfile?.age || 25,
+      gender: existingProfile?.gender || Gender.OTHER,
+      weight: existingProfile?.weight || 70,
+      height: existingProfile?.height || 175,
+      activityLevel: startingPoint === 'RETURNING' ? ActivityLevel.LIGHT : ActivityLevel.SEDENTARY,
+      level: startingPoint === 'RETURNING' ? ExperienceLevel.INTERMEDIATE : ExperienceLevel.BEGINNER,
+      trainingEnvironment,
+      equipmentAccess,
+      preferredDurationMinutes,
+      onboardingLayer: 'ESSENTIAL',
+      goal,
+      language: lang,
+      country: existingProfile?.country || (lang === Language.PT ? 'BR' : lang === Language.ES ? 'ES' : 'IE'),
+      injuries: limitations.trim() || undefined,
+      customSchedule: {},
+      trainingDays,
+      splitStyle: SplitStyle.FULL_BODY_MIX,
+      customWorkouts: existingProfile?.customWorkouts || [],
+      customExercises: existingProfile?.customExercises || [],
+      completedDays: existingProfile?.completedDays || [],
+      subscription: existingProfile?.subscription || SubscriptionPlan.NONE,
+      subscriptionActive: existingProfile?.subscriptionActive === true,
+      subscriptionPendingPlan: existingProfile?.subscriptionPendingPlan || null,
+      hasPass: existingProfile?.subscriptionActive === true,
+      trialStartDate: existingProfile?.trialStartDate || new Date().toISOString(),
+    };
+    onComplete({ ...profileBase, customSchedule: buildScheduleFromDays(profileBase, trainingDays) });
+  };
 
   return (
-    <div className="min-h-screen bg-slate-900 p-10 flex flex-col items-center justify-center overflow-y-auto">
-      <div className="flex-1 space-y-12 max-w-md mx-auto w-full flex flex-col justify-center">
-
-        <div className="flex justify-center gap-1 mb-4">
-          {[1, 2, 3, 4, 5, 6].map(s => (
-            <div key={s} className={`h-1.5 flex-1 rounded-full transition-all ${s <= step ? 'bg-indigo-500' : 'bg-slate-800'}`} />
-          ))}
+    <div className="min-h-screen bg-slate-900 p-6 flex items-center justify-center text-white">
+      <div className="w-full max-w-md space-y-7 py-8">
+        <div className="text-center space-y-3">
+          <div className="w-16 h-16 bg-indigo-600 rounded-[24px] flex items-center justify-center mx-auto shadow-2xl"><Dumbbell size={32} /></div>
+          <h2 className="text-4xl font-black italic uppercase tracking-tighter">{copy.title}</h2>
+          <p className="text-sm font-bold text-slate-300">{copy.subtitle}</p>
+          <p className="text-xs font-bold text-slate-500">{copy.why}</p>
         </div>
 
-        {step === 1 && (
-          <div className="space-y-8 animate-in slide-in-from-right text-white text-center">
-            <Globe size={80} className="mx-auto text-indigo-500" />
-            <h2 className="text-3xl font-black leading-tight tracking-tighter italic uppercase">
-              {lang === Language.PT ? 'Onde você está?' : 'Where are you based?'}
-            </h2>
-
-            {existingProfile && (
-              <div className="text-sm font-medium text-indigo-300 bg-indigo-500/10 p-4 rounded-2xl border border-indigo-500/20">
-                <p className="mb-2">
-                  {lang === Language.PT
-                    ? "Para melhorar sua experiência com alimentos e medidas locais, precisamos confirmar sua região, agradecemos pela confiança. Obrigado."
-                    : "To improve your experience with local foods and units, we need to confirm your region. We appreciate your support. Best Regards."}
-                </p>
-                <p className="font-black opacity-50 uppercase tracking-widest text-[10px] text-right">
-                  - MyFitRout Team
-                </p>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { code: 'BR', label: 'Brasil', flag: '🇧🇷' },
-                { code: 'US', label: 'USA', flag: '🇺🇸' },
-                { code: 'IE', label: 'Ireland', flag: '🇮🇪' },
-                { code: 'UK', label: 'United Kingdom', flag: '🇬🇧' },
-                { code: 'PT', label: 'Portugal', flag: '🇵🇹' },
-                { code: 'ES', label: 'España', flag: '🇪🇸' },
-                { code: 'OTHER', label: 'Other / Outro', flag: '🌍' }
-              ].map(c => (
-                <button
-                  key={c.code}
-                  onClick={() => setFd({ ...fd, country: c.code })}
-                  className={`p-4 rounded-2xl border-2 font-black transition-all flex items-center gap-3 ${fd.country === c.code ? 'border-indigo-500 bg-indigo-500/10 text-white' : 'border-slate-700 text-slate-500 hover:border-slate-500'}`}
-                >
-                  <span className="text-2xl">{c.flag}</span>
-                  <span className="text-sm uppercase">{c.label}</span>
-                </button>
-              ))}
-            </div>
-            <p className="text-[10px] opacity-40 uppercase font-bold tracking-widest">
-              {lang === Language.PT ? 'Personaliza dieta e medidas' : 'Personalizes diet & units'}
-            </p>
+        <section className="space-y-3">
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">{copy.days}</h3>
+          <div className="grid grid-cols-7 gap-2">
+            {DAYS.map((day) => <button key={day} aria-pressed={selectedDays.includes(day)} onClick={() => toggleDay(day)} className={`p-3 rounded-2xl border-2 text-xs font-black ${selectedDays.includes(day) ? 'border-indigo-500 bg-indigo-500/15 text-white' : 'border-slate-700 text-slate-400'}`}>{dayLabels[day]}</button>)}
           </div>
-        )}
+          <p className="text-xs font-bold text-indigo-300">{copy.recommendation}</p>
+        </section>
 
-        {step === 2 && (
-          <div className="space-y-8 animate-in slide-in-from-right text-white text-center">
-            <UserCircle size={80} className="mx-auto text-indigo-500" />
-            <h2 className="text-4xl font-black leading-tight tracking-tighter italic uppercase">{t.onboarding.step1}</h2>
-            <div className="space-y-4">
-              <input placeholder="Ex: João Silva" className="w-full bg-slate-800 p-6 rounded-3xl border-2 border-slate-700 font-bold outline-none focus:border-indigo-500 shadow-xl" value={fd.name} onChange={e => setFd({ ...fd, name: e.target.value })} />
-              <div className="flex gap-4">
-                <div className="flex-1 space-y-2 text-left">
-                  <label className="text-[10px] font-black uppercase opacity-40 ml-4">{t.profile.age}</label>
-                  <input type="number" className="w-full bg-slate-800 p-4 rounded-2xl border-2 border-slate-700 font-bold outline-none" value={fd.age} onChange={e => setFd({ ...fd, age: parseInt(e.target.value) })} />
-                </div>
-                <div className="flex-1 space-y-2 text-left">
-                  <label className="text-[10px] font-black uppercase opacity-40 ml-4">{t.onboarding.gender}</label>
-                  <select className="w-full bg-slate-800 p-4 rounded-2xl border-2 border-slate-700 font-bold outline-none appearance-none" value={fd.gender} onChange={e => setFd({ ...fd, gender: e.target.value })}>
-                    <option value={Gender.MALE}>{t.onboarding.male}</option>
-                    <option value={Gender.FEMALE}>{t.onboarding.female}</option>
-                    <option value={Gender.OTHER}>{t.onboarding.other}</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+        <section className="space-y-3">
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">{copy.place}</h3>
+          <div className="flex flex-col gap-3">
+            <button onClick={() => { setTrainingEnvironment('GYM'); setEquipmentAccess('FULL_GYM'); }} className={optionClass(equipmentAccess === 'FULL_GYM')}>{copy.gym}</button>
+            <button onClick={() => { setTrainingEnvironment('HOME'); setEquipmentAccess('DUMBBELLS'); }} className={optionClass(equipmentAccess === 'DUMBBELLS')}>{copy.dumbbells}</button>
+            <button onClick={() => { setTrainingEnvironment('HOME'); setEquipmentAccess('BODYWEIGHT'); }} className={optionClass(equipmentAccess === 'BODYWEIGHT')}>{copy.bodyweight}</button>
           </div>
-        )}
+        </section>
 
-        {step === 3 && (
-          <div className="space-y-8 animate-in slide-in-from-right text-white text-center">
-            <Scale size={80} className="mx-auto text-indigo-500" />
-            <h2 className="text-4xl font-black leading-tight tracking-tighter italic uppercase">{t.onboarding.step2}</h2>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2 text-left">
-                <label className="text-[10px] font-black uppercase opacity-40 ml-4">{t.profile.weight}</label>
-                <input type="number" className="w-full bg-slate-800 p-6 rounded-3xl border-2 border-slate-700 font-bold outline-none focus:border-indigo-500" value={fd.weight} onChange={e => setFd({ ...fd, weight: parseFloat(e.target.value) })} />
-              </div>
-              <div className="space-y-2 text-left">
-                <label className="text-[10px] font-black uppercase opacity-40 ml-4">{t.profile.height}</label>
-                <input type="number" className="w-full bg-slate-800 p-6 rounded-3xl border-2 border-slate-700 font-bold outline-none focus:border-indigo-500" value={fd.height} onChange={e => setFd({ ...fd, height: parseFloat(e.target.value) })} />
-              </div>
-            </div>
+        <section className="space-y-3">
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">{copy.point}</h3>
+          <div className="flex gap-3">
+            <button onClick={() => setStartingPoint('STARTING')} className={optionClass(startingPoint === 'STARTING')}>{copy.starting}</button>
+            <button onClick={() => setStartingPoint('RETURNING')} className={optionClass(startingPoint === 'RETURNING')}>{copy.returning}</button>
           </div>
-        )}
+        </section>
 
-        {step === 4 && (
-          <div className="space-y-8 animate-in slide-in-from-right text-white">
-            <h2 className="text-4xl font-black tracking-tighter italic uppercase text-center">{t.onboarding.step3}</h2>
-            <div className="space-y-6">
-              <div className="space-y-3">
-                <label className="text-[10px] font-black uppercase opacity-40 tracking-widest ml-2">{t.onboarding.experience}</label>
-                <div className="grid grid-cols-1 gap-2">
-                  {Object.values(ExperienceLevel).map(lvl => (
-                    <button key={lvl} onClick={() => setFd({ ...fd, level: lvl })} className={`p-4 rounded-2xl border-2 font-black transition-all text-xs ${fd.level === lvl ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-slate-700 text-slate-500'}`}>
-                      {t.profile.levels[lvl]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-3">
-                <label className="text-[10px] font-black uppercase opacity-40 tracking-widest ml-2">{t.onboarding.activity}</label>
-                <div className="grid grid-cols-1 gap-2">
-                  {Object.values(ActivityLevel).map(act => (
-                    <button key={act} onClick={() => setFd({ ...fd, activityLevel: act })} className={`p-4 rounded-2xl border-2 font-black transition-all text-xs ${fd.activityLevel === act ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-slate-700 text-slate-500'}`}>
-                      {t.onboarding.activityLevels[act]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <section className="grid grid-cols-2 gap-3">
+          <label className="space-y-2 text-xs font-black uppercase tracking-widest text-slate-400">{copy.goal}
+            <select value={goal} onChange={(e) => setGoal(e.target.value as FitnessGoal)} className="w-full bg-slate-800 border border-slate-700 p-4 rounded-2xl text-white font-bold normal-case tracking-normal">
+              {Object.values(FitnessGoal).map((item) => <option key={item} value={item}>{translations[lang].profile.goals[item]}</option>)}
+            </select>
+          </label>
+          <label className="space-y-2 text-xs font-black uppercase tracking-widest text-slate-400">{copy.duration}
+            <select value={preferredDurationMinutes} onChange={(e) => setPreferredDurationMinutes(Number(e.target.value) as 30 | 45 | 60)} className="w-full bg-slate-800 border border-slate-700 p-4 rounded-2xl text-white font-bold normal-case tracking-normal">
+              <option value={30}>30 min</option><option value={45}>45 min</option><option value={60}>60 min</option>
+            </select>
+          </label>
+        </section>
 
-        {step === 5 && (
-          <div className="space-y-8 animate-in slide-in-from-right text-white">
-            <h2 className="text-4xl font-black tracking-tighter italic uppercase text-center">{t.onboarding.step4}</h2>
-            <div className="grid grid-cols-1 gap-3">
-              {Object.values(FitnessGoal).map(g => (
-                <button key={g} onClick={() => setFd({ ...fd, goal: g })} className={`w-full p-6 rounded-3xl border-2 text-left font-black transition-all ${fd.goal === g ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400 scale-[1.02]' : 'border-slate-700 text-slate-500'}`}>
-                  {t.profile.goals[g]}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <label className="block space-y-2 text-xs font-black uppercase tracking-widest text-slate-400">{copy.limitations}
+          <input value={limitations} onChange={(e) => setLimitations(e.target.value)} placeholder={copy.limitationsPlaceholder} className="w-full bg-slate-800 border border-slate-700 p-4 rounded-2xl text-white font-bold normal-case tracking-normal outline-none focus:border-indigo-500" />
+        </label>
 
-        {step === 6 && (
-          <div className="space-y-8 animate-in slide-in-from-right text-white">
-            <h2 className="text-4xl font-black tracking-tighter italic uppercase text-center">{t.onboarding.step5}</h2>
-            <div className="grid grid-cols-7 gap-2">
-              {['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(day => (
-                <button key={day} onClick={() => setFd({ ...fd, trainingDays: fd.trainingDays.includes(day) ? fd.trainingDays.filter((d: any) => d !== day) : [...fd.trainingDays, day] })} className={`p-4 rounded-xl font-black text-xs transition-all ${fd.trainingDays.includes(day) ? 'bg-indigo-600 text-white shadow-lg scale-110' : 'bg-slate-700 text-slate-500'}`}>
-                  {t.calendar[day]}
-                </button>
-              ))}
-            </div>
-            <p className="text-[10px] text-center opacity-30 uppercase font-black tracking-widest">{t.onboarding.selectDays}</p>
-          </div>
-        )}
-      </div>
-
-      <div className="flex gap-4 max-w-md mx-auto w-full mt-10">
-        {step > 1 && (
-          <button onClick={back} className="p-6 bg-slate-800 rounded-3xl text-slate-400 hover:text-white transition-all">
-            <ChevronLeft size={24} />
-          </button>
-        )}
-        <button onClick={() => {
-          if (step < 6) next();
-          else {
-            const profileBase: UserProfile = {
-              ...fd, id: user.id, email: user.email, language: lang, role: UserRole.MEMBER, trialStartDate: existingProfile?.trialStartDate || new Date().toISOString(),
-              completedDays: [], customWorkouts: [], customExercises: [], customSchedule: {}, subscription: SubscriptionPlan.NONE, subscriptionActive: false, hasPass: true
-            };
-            const initialSchedule = buildScheduleFromDays(profileBase, fd.trainingDays);
-            onComplete({ ...profileBase, customSchedule: initialSchedule });
-          }
-        }} className="flex-1 bg-indigo-600 text-white py-6 rounded-3xl font-black text-2xl shadow-xl active:scale-95 transition-all uppercase tracking-tighter italic">
-          {step < 6 ? t.onboarding.next : t.onboarding.finish}
-        </button>
+        <button onClick={finish} className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-3xl font-black text-xl shadow-xl active:scale-95 transition-all uppercase tracking-tighter italic">{copy.finish}</button>
       </div>
     </div>
   );

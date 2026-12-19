@@ -6,16 +6,7 @@
 // ==========================================
 // 🔗 HOTMART CHECKOUT CONFIGURATION
 // ==========================================
-const HOTMART_CONFIG = {
-    BRL: {
-        pro_monthly: "https://pay.hotmart.com/T104995317D?off=a24mmass&bid=1774604842263",
-        pro_annual: "https://pay.hotmart.com/T104995317D?off=v775lxjs&bid=1774604811647"
-    },
-    EUR: {
-        pro_monthly: "https://pay.hotmart.com/T104995317D?off=1zl6d8w9&bid=1775657157037",
-        pro_annual: "https://pay.hotmart.com/T104995317D?off=c0r9s3og&bid=1775656897469"
-    }
-};
+const BETA_ENTRY_URL = "/app";
 
 // ==========================================
 // 🗣️ TRANSLATIONS MATRIX
@@ -31,10 +22,10 @@ const TRANSLATIONS = {
         // Hero
         hero_badge: "Seu Treino Personalizado Começa Aqui",
         hero_title: `Treino Inteligente, <br/><span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-500">Resultado Real</span>`,
-        hero_subtitle: "Treinos baseados em ciência, adaptados ao seu corpo, objetivos e rotina. Progressão inteligente. Resultados reais. Sem perda de tempo.",
-        cta_primary: "COMEÇAR AGORA →",
-        cta_secondary: "TESTAR DEMO GRÁTIS →",
-        hero_social_active: "Membros Fundadores em Acesso Antecipado",
+        hero_subtitle: "Treinos baseados em ciência, adaptados ao seu corpo, objetivos e rotina. Progressão inteligente. Rota guiada. Sem perda de tempo.",
+        cta_primary: "ENTRAR NA BETA GRÁTIS →",
+        cta_secondary: "ENTRAR NA BETA GRÁTIS →",
+        hero_social_active: "Beta gratuita para primeiros usuários",
         hero_social_rating: "treinos baseados em ciência do exercício",
 
         // Features
@@ -44,17 +35,17 @@ const TRANSLATIONS = {
         feat_2_title: "Treinos Personalizados", feat_2_desc: "Sem planos genéricos. Nunca. Seus treinos são feitos para seus objetivos — emagrecimento, hipertrofia, força ou longevidade — e evoluem com você.",
         feat_3_title: "Biblioteca de Exercícios", feat_3_desc: "Dezenas de exercícios com vídeos demonstrativos e treinos prontos para cada objetivo. Aprenda a técnica correta, treine com confiança e reduza o risco de lesões.",
         feat_4_title: "Monitoramento Completo", feat_4_desc: "Tudo rastreado. Cada evolução medida. Registre treinos, monitore performance e receba insights para manter seu progresso constante.",
-        feat_5_title: "Coach Disponível 24/7", feat_5_desc: "Treine no seu horário. Tire dúvidas a qualquer momento e receba orientações que se adaptam à sua rotina e realidade.",
+        feat_5_title: "Ajuda guiada no treino", feat_5_desc: "Treine no seu horário. Tire dúvidas a qualquer momento e receba orientações que se adaptam à sua rotina e realidade.",
         feat_6_title: "Multiplataforma & Cloud", feat_6_desc: "Treine em qualquer lugar. Qualquer dispositivo. Seus dados sincronizam automaticamente na nuvem — seu progresso está sempre com você.",
 
         // Early Access Section
         testim_label: "Programa de Acesso Antecipado",
         testim_title: `Seja um <span class="text-indigo-400">Membro Fundador</span>`,
         testim_subtitle: "Junte-se aos primeiros membros e ajude a construir o futuro do fitness personalizado.",
-        t1_quote: "Garanta o menor preço que o MyFitRout terá. Membros Fundadores mantêm o valor promocional para sempre.", t1_tag: "Preço de Lançamento",
+        t1_quote: "Beta gratuita sem cartão; preços futuros ficam visíveis como referência.", t1_tag: "Preço de Lançamento",
         t2_quote: "Influencie diretamente as próximas funcionalidades. Seus feedbacks moldam o produto.", t2_tag: "Sua Voz Importa",
         t3_quote: "Teste novidades antes de todos. Novos exercícios, funcionalidades e programas em primeira mão.", t3_tag: "Acesso Antecipado",
-        t4_quote: "Membros Fundadores recebem um badge permanente no perfil — reconhecimento por apoiar desde o início.", t4_tag: "Badge Exclusivo",
+        t4_quote: "Beta gratuita sem cartão durante a validação.", t4_tag: "Badge Exclusivo",
         t5_quote: "Treinos baseados em princípios de periodização, sobrecarga progressiva e recuperação — não em achismo.", t5_tag: "Ciência Aplicada",
         t6_quote: "Faça parte de um grupo fechado de pessoas comprometidas com seus resultados.", t6_tag: "Comunidade Exclusiva",
         t7_quote: "", t7_tag: "",
@@ -64,26 +55,26 @@ const TRANSLATIONS = {
 
         // Pricing Titles & Badges
         pricing_title: `Escolha seu <span class="text-indigo-400">Plano</span>`,
-        pricing_subtitle: "Invista em você. Cancele quando quiser.",
+        pricing_subtitle: "Beta gratuita sem cartão. Valores são referência do preço futuro.",
         badge_popular: "MAIS POPULAR",
 
         // Pricing Cards
         p_pro_month_title: "Plano Mensal",
         p_pro_month_desc: "Comece hoje, cancele quando quiser",
-        p_pro_month_feats: ["Coach virtual 24/7 ilimitado", "Treinos personalizados para seu objetivo", "150+ exerc�cios com v�deos", "Progress�o inteligente � evolui com voc�", "Casa ou academia � funciona em qualquer lugar"],
-        p_pro_month_btn: "COMEÇAR AGORA",
+        p_pro_month_feats: ["Ajuda guiada no treino", "Treinos personalizados para seu objetivo", "Exercícios demonstrados com técnica simples", "Progresso inteligente  evolui com voc", "Casa ou academia  funciona em qualquer lugar"],
+        p_pro_month_btn: "ENTRAR NA BETA GRÁTIS",
 
         p_pro_annual_title: "Plano Anual",
-        p_pro_annual_desc: "Melhor valor � economize R$121 por ano",
-        p_pro_annual_feats: ["Acesso completo por 12 meses", "Apenas ~R$24,75/m�s � economize R$121 vs mensal", "7 dias gr�tis para testar sem risco", "Pague uma vez, treine 365 dias", "Coach virtual 24/7 ilimitado"],
-        p_pro_annual_btn: "COMEÇAR AGORA",
+        p_pro_annual_desc: "Melhor valor  economize R$121 por ano",
+        p_pro_annual_feats: ["Acesso completo por 12 meses", "Apenas ~R$24,75/ms  economize R$121 vs mensal", "7 dias grtis para testar sem risco", "Pague uma vez, treine 365 dias", "Ajuda guiada no treino"],
+        p_pro_annual_btn: "ENTRAR NA BETA GRÁTIS",
 
         // Suffixes
         per_month: "/mês", per_year: "/ano", per_week: "/sem", equiv: "Equivale a",
 
         // FAQ
         faq_main_title: `Perguntas <span class="text-indigo-400">Frequentes</span>`,
-        faq_q1: "Como funciona o Coach do MyFitRout?", faq_a1: "O Coach analisa seu perfil, objetivos e histórico para criar treinos personalizados baseados em ciência do exercício. Ele responde dúvidas sobre treino, nutrição e recuperação em tempo real — como ter um personal trainer disponível 24/7.",
+        faq_q1: "Como funciona o Coach do MyFitRout?", faq_a1: "O Coach analisa seu perfil, objetivos e histórico para criar treinos personalizados baseados em ciência do exercício. Ele responde dúvidas sobre treino, nutrição e recuperação em tempo real — com ajuda contextual durante o treino.",
         faq_q2: "Posso cancelar a qualquer momento?", faq_a2: "Sim! Não há contratos ou fidelidade. Você pode cancelar sua assinatura a qualquer momento diretamente no app, de forma rápida e sem burocracia.",
         faq_q3: "O MyFitRout serve para iniciantes?", faq_a3: "Perfeitamente! O MyFitRout foi pensado especialmente para iniciantes. Os treinos se adaptam ao seu nível, com vídeos demonstrativos e orientações claras para cada exercício.",
         faq_q_equip: "Preciso de equipamentos para treinar?", faq_a_equip: "Não necessariamente. Você pode escolher entre treinos em casa ou na academia. Nossa biblioteca inclui rotinas com ou sem equipamentos, para você treinar do seu jeito.",
@@ -98,7 +89,7 @@ const TRANSLATIONS = {
 
         // Final CTA
         cta_final_title: `Pronto para <span class="text-indigo-400">Transformar</span><br/>seu Corpo?`,
-        cta_final_desc: "Junte-se aos Membros Fundadores que já estão treinando com ciência e alcançando seus objetivos com MyFitRout.",
+        cta_final_desc: "Entre na beta gratuita e ajude a validar a rota com feedback real.",
         cta_final_btn: "Começar Agora",
 
         // Footer
@@ -123,7 +114,7 @@ const TRANSLATIONS = {
         hero_subtitle: "Science-backed workouts tailored to your body, goals, and schedule. Smart progression. Real results. Zero wasted time.",
         cta_primary: "GET STARTED →",
         cta_secondary: "TRY FREE DEMO →",
-        hero_social_active: "Founding Members in Early Access",
+        hero_social_active: "Free beta for early users",
         hero_social_rating: "evidence-based exercise science",
 
         // Features
@@ -133,17 +124,17 @@ const TRANSLATIONS = {
         feat_2_title: "Personalized Workouts", feat_2_desc: "No generic plans. Ever. Your workouts are tailored to your goals — fat loss, muscle gain, strength, or longevity — and adapt as you evolve.",
         feat_3_title: "Exercise Demo Library", feat_3_desc: "Dozens of exercises with demo videos and ready-made workout presets for every goal. Learn correct technique, train with confidence, and reduce the risk of injuries.",
         feat_4_title: "Full Progress Tracking", feat_4_desc: "Everything tracked. Every improvement measured. Log workouts, monitor performance, and receive smart insights that keep you progressing week after week.",
-        feat_5_title: "Coach Available 24/7", feat_5_desc: "Train on your schedule, not someone else's. Ask questions anytime and get guidance that fits your routine, level, and real-life constraints.",
+        feat_5_title: "Ajuda guiada no treino", feat_5_desc: "Train on your schedule, not someone else's. Ask questions anytime and get guidance that fits your routine, level, and real-life constraints.",
         feat_6_title: "Multiplatform & Cloud Sync", feat_6_desc: "Train anywhere. Any device. Your data syncs automatically to the cloud — your progress is always with you.",
 
         // Early Access Section
         testim_label: "Early Access Program",
         testim_title: `Become a <span class="text-indigo-400">Founding Member</span>`,
         testim_subtitle: "Join the first members and help build the future of personalized fitness.",
-        t1_quote: "Lock in the lowest price MyFitRout will ever have. Founding Members keep their launch pricing forever.", t1_tag: "Launch Pricing",
+        t1_quote: "Free beta with no card; future prices stay visible for reference.", t1_tag: "Launch Pricing",
         t2_quote: "Directly influence upcoming features. Your feedback shapes the product.", t2_tag: "Your Voice Matters",
         t3_quote: "Test new features before anyone else. New exercises, features, and programs — first access.", t3_tag: "Early Access",
-        t4_quote: "Founding Members get a permanent profile badge — recognition for supporting from day one.", t4_tag: "Exclusive Badge",
+        t4_quote: "Beta gratuita sem cartão durante a validação.", t4_tag: "Exclusive Badge",
         t5_quote: "Workouts built on periodization, progressive overload, and recovery principles — not guesswork.", t5_tag: "Applied Science",
         t6_quote: "Be part of a close-knit group of people committed to their results.", t6_tag: "Exclusive Community",
         t7_quote: "", t7_tag: "",
@@ -157,15 +148,15 @@ const TRANSLATIONS = {
         badge_popular: "MOST POPULAR",
 
         // Pricing Cards
-        p_pro_month_title: "PRO Monthly", p_pro_month_desc: "Real, fast, and definitive results", p_pro_month_feats: ["UNLIMITED Coach conversations 24/7", "Personalized workout plans for your goal", "Exclusive fit recipes (winter + summer)", "Advanced analytics: see your evolution in real-time", "Unlimited workouts + all ready-made programs", "Early access to new features"], p_pro_month_btn: "START NOW",
-        p_pro_month_title: "Monthly Plan", p_pro_month_desc: "Start today, cancel anytime", p_pro_month_feats: ["Unlimited Coach 24/7", "Personalized workouts", "150+ video exercises", "Smart progression", "Home or gym"], p_pro_month_btn: "START NOW",
-        p_pro_annual_title: "Annual Plan", p_pro_annual_desc: "Best value � save over 30% per year", p_pro_annual_feats: ["Full access for 12 months", "Just ~16.58/mo � save over 30% vs monthly", "7-day free trial", "Pay once, train 365 days", "Unlimited Coach 24/7"], p_pro_annual_btn: "START NOW",
+        p_pro_month_title: "PRO Monthly", p_pro_month_desc: "Guided route for your routine", p_pro_month_feats: ["Guided in-workout help", "Personalized workout plans for your goal", "Exclusive fit recipes (winter + summer)", "Advanced analytics: see your evolution in real-time", "Unlimited workouts + all ready-made programs", "Early access to new features"], p_pro_month_btn: "JOIN FREE BETA",
+        p_pro_month_title: "Monthly Plan", p_pro_month_desc: "Start today, cancel anytime", p_pro_month_feats: ["Unlimited Ajuda guiada no treino", "Personalized workouts", "Exercises demonstrated with simple technique", "Smart progression", "Home or gym"], p_pro_month_btn: "JOIN FREE BETA",
+        p_pro_annual_title: "Annual Plan", p_pro_annual_desc: "Best value  save over 30% per year", p_pro_annual_feats: ["Full access for 12 months", "Just ~16.58/mo  save over 30% vs monthly", "Free beta, no card required", "Pay once, train 365 days", "Unlimited Ajuda guiada no treino"], p_pro_annual_btn: "JOIN FREE BETA",
         // Suffixes
         per_month: "/mo", per_year: "/yr", per_week: "/wk", equiv: "Equivalent to",
 
         // FAQ
         faq_main_title: `Frequently Asked <span class="text-indigo-400">Questions</span>`,
-        faq_q1: "How does the MyFitRout Coach work?", faq_a1: "The Coach analyzes your profile, goals, and history to create personalized workouts based on exercise science. It answers questions about training, nutrition, and recovery in real-time — like having a personal trainer available 24/7.",
+        faq_q1: "How does the MyFitRout Coach work?", faq_a1: "The Coach analyzes your profile, goals, and history to create personalized workouts based on exercise science. It answers questions about training, nutrition, and recovery in real-time — with contextual help during the workout.",
         faq_q2: "Can I cancel anytime?", faq_a2: "Yes — absolutely. There are no contracts or commitments. You can cancel your subscription at any time directly in the app, quickly and hassle-free.",
         faq_q3: "Is MyFitRout suitable for beginners?", faq_a3: "Absolutely! MyFitRout was designed especially for beginners. Workouts adapt to your level, with demo videos and clear guidance for every exercise.",
         faq_q_equip: "Do I need equipment to train?", faq_a_equip: "Not necessarily. You can choose between home or gym workouts. Our exercise library includes routines with or without equipment, so you train your way.",
@@ -180,7 +171,7 @@ const TRANSLATIONS = {
 
         // Final CTA
         cta_final_title: `Ready to <span class="text-indigo-400">Transform</span><br/>your Body?`,
-        cta_final_desc: "Join the Founding Members already training with science and achieving their goals with MyFitRout.",
+        cta_final_desc: "Join the free beta and help validate the route with real feedback.",
         cta_final_btn: "Get Started Now",
 
         // Footer
@@ -203,7 +194,7 @@ const TRANSLATIONS = {
         hero_badge: "Tu Entrenamiento Personalizado Empieza Aquí",
         hero_title: `Entrenamiento Inteligente, <br/><span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-500">Resultado Real</span>`,
         hero_subtitle: "Entrenamientos basados en ciencia, adaptados a tu cuerpo, objetivos y rutina. Progresión inteligente. Resultados reales. Sin perder tiempo.",
-        cta_primary: "EMPEZAR AHORA →",
+        cta_primary: "ENTRAR A LA BETA GRATIS →",
         cta_secondary: "PRUEBA DEMO GRATIS →",
         hero_social_active: "Miembros Fundadores en Acceso Anticipado",
         hero_social_rating: "entrenamientos basados en ciencia del ejercicio",
@@ -215,7 +206,7 @@ const TRANSLATIONS = {
         feat_2_title: "Entrenamientos Personalizados", feat_2_desc: "Sin planes genéricos. Jamás. Tus entrenamientos se adaptan a tus objetivos — pérdida de peso, hipertrofia, fuerza o longevidad — y evolucionan contigo.",
         feat_3_title: "Biblioteca de Ejercicios", feat_3_desc: "Decenas de ejercicios con videos demostrativos y entrenamientos predefinidos para cada objetivo. Aprende la técnica correcta, entrena con confianza y reduce el riesgo de lesiones.",
         feat_4_title: "Seguimiento Completo", feat_4_desc: "Todo rastreado. Cada mejora medida. Registra entrenamientos, monitorea tu rendimiento y recibe insights para mantener tu progreso.",
-        feat_5_title: "Coach Disponible 24/7", feat_5_desc: "Entrena en tu horario. Haz preguntas en cualquier momento y recibe orientación que se adapta a tu rutina y realidad.",
+        feat_5_title: "Ajuda guiada no treino", feat_5_desc: "Entrena en tu horario. Haz preguntas en cualquier momento y recibe orientación que se adapta a tu rutina y realidad.",
         feat_6_title: "Multiplataforma & Cloud", feat_6_desc: "Entrena donde sea. Cualquier dispositivo. Tus datos se sincronizan automáticamente en la nube — tu progreso siempre contigo.",
 
         // Early Access Section
@@ -225,7 +216,7 @@ const TRANSLATIONS = {
         t1_quote: "Asegura el precio más bajo que MyFitRout tendrá. Los Miembros Fundadores mantienen su precio promocional para siempre.", t1_tag: "Precio de Lanzamiento",
         t2_quote: "Influye directamente en las próximas funcionalidades. Tu feedback moldea el producto.", t2_tag: "Tu Voz Importa",
         t3_quote: "Prueba novedades antes que nadie. Nuevos ejercicios, funcionalidades y programas en primera mano.", t3_tag: "Acceso Anticipado",
-        t4_quote: "Los Miembros Fundadores reciben un badge permanente en su perfil — reconocimiento por apoyar desde el inicio.", t4_tag: "Badge Exclusivo",
+        t4_quote: "Beta gratuita sem cartão durante a validação.", t4_tag: "Badge Exclusivo",
         t5_quote: "Entrenamientos basados en principios de periodización, sobrecarga progresiva y recuperación — no en suposiciones.", t5_tag: "Ciencia Aplicada",
         t6_quote: "Forma parte de un grupo exclusivo de personas comprometidas con sus resultados.", t6_tag: "Comunidad Exclusiva",
         t7_quote: "", t7_tag: "",
@@ -237,13 +228,13 @@ const TRANSLATIONS = {
         pricing_title: `ELIGE TU <span class="text-indigo-400">PLAN</span>`,
         pricing_subtitle: "Invierte en ti. Cancela cuando quieras.",
         badge_popular: "MÁS POPULAR",
-        p_pro_month_title: "Plan Mensual", p_pro_month_desc: "Empieza hoy, cancela cuando quieras", p_pro_month_feats: ["Coach ilimitado 24/7", "Entrenamientos personalizados", "150+ ejercicios en video", "Progresi�n inteligente", "Casa o gimnasio"], p_pro_month_btn: "EMPEZAR AHORA",
-        p_pro_annual_title: "Plan Anual", p_pro_annual_desc: "Mejor valor � ahorra m�s del 30% al a�o", p_pro_annual_feats: ["Acceso completo por 12 meses", "Solo ~16.58/mes � ahorra m�s del 30% vs mensual", "7 d�as gratis para probar", "Paga una vez, entrena 365 d�as", "Coach ilimitado 24/7"], p_pro_annual_btn: "EMPEZAR AHORA",
+        p_pro_month_title: "Plan Mensual", p_pro_month_desc: "Empieza hoy, cancela cuando quieras", p_pro_month_feats: ["Ayuda guiada en el entrenamiento", "Entrenamientos personalizados", "Ejercicios demostrados con técnica simple", "Progresin inteligente", "Casa o gimnasio"], p_pro_month_btn: "ENTRAR A LA BETA GRATIS",
+        p_pro_annual_title: "Plan Anual", p_pro_annual_desc: "Mejor valor  ahorra ms del 30% al ao", p_pro_annual_feats: ["Acceso completo por 12 meses", "Solo ~16.58/mes  ahorra ms del 30% vs mensual", "7 das gratis para probar", "Paga una vez, entrena 365 das", "Ayuda guiada en el entrenamiento"], p_pro_annual_btn: "ENTRAR A LA BETA GRATIS",
         per_month: "/mes", per_year: "/año", per_week: "/sem", equiv: "Equivale a",
 
         // FAQ
         faq_main_title: `Preguntas <span class="text-indigo-400">Frecuentes</span>`,
-        faq_q1: "¿Cómo funciona el Coach de MyFitRout?", faq_a1: "El Coach analiza tu perfil, objetivos e historial para crear entrenamientos personalizados basados en ciencia del ejercicio. Responde dudas sobre entrenamiento, nutrición y recuperación en tiempo real — como tener un entrenador personal disponible 24/7.",
+        faq_q1: "¿Cómo funciona el Coach de MyFitRout?", faq_a1: "El Coach analiza tu perfil, objetivos e historial para crear entrenamientos personalizados basados en ciencia del ejercicio. Responde dudas sobre entrenamiento, nutrición y recuperación en tiempo real — con ayuda contextual durante el entrenamiento.",
         faq_q2: "¿Puedo cancelar en cualquier momento?", faq_a2: "Sí — absolutamente. No hay contratos ni compromisos. Puedes cancelar tu suscripción en cualquier momento directamente en la app, de forma rápida y sin complicaciones.",
         faq_q3: "¿MyFitRout es apto para principiantes?", faq_a3: "¡Definitivamente! MyFitRout fue diseñado especialmente para principiantes. Los entrenamientos se adaptan a tu nivel, con videos demostrativos y orientaciones claras para cada ejercicio.",
         faq_q_equip: "¿Necesito equipo para entrenar?", faq_a_equip: "No necesariamente. Puedes elegir entre entrenamientos en casa o gimnasio. Nuestra biblioteca incluye rutinas con o sin equipo, para que entrenes a tu manera.",
@@ -284,7 +275,7 @@ const GLOBAL_PRICING = {
         }
     },
     EUR: {
-        symbol: '�', lang: 'EN',
+        symbol: '', lang: 'EN',
         products: {
             pro_monthly: { id: 'price_pro_monthly_eur', amount: '24.90' },
             pro_annual: { id: 'price_pro_annual_eur', amount: '199.00', equiv: '16.58' }
@@ -520,26 +511,8 @@ function updateUI(currencyCode, langCode) {
 // 💳 CHECKOUT LOGIC
 // ==========================================
 async function checkout(planType) {
-    if (window.va) window.va('event', { name: 'Landing Checkout Click', data: { plan: planType } });
-
-    try {
-        const currency = localStorage.getItem('myfitrout_currency_locked') || 'EUR';
-        const targetCurrency = (currency === 'BRL') ? 'BRL' : 'EUR';
-        const links = HOTMART_CONFIG[targetCurrency];
-
-        const checkoutUrl = links[planType];
-        if (!checkoutUrl) { alert("Check configuration"); return; }
-
-        let finalUrl = checkoutUrl;
-        if (window.location.search) {
-            finalUrl += (finalUrl.includes('?') ? '&' : '?') + window.location.search.substring(1);
-        }
-        window.location.href = finalUrl;
-
-    } catch (e) {
-        console.error("Checkout Fatal:", e);
-        window.location.href = HOTMART_CONFIG.EUR.pro_monthly;
-    }
+    if (window.va) window.va("event", { name: "Beta Entry Click", data: { plan: planType } });
+    window.location.href = BETA_ENTRY_URL;
 }
 
 // Init

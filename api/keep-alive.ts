@@ -1,7 +1,6 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: any, res: any) {
   const startTime = Date.now();
 
   try {
@@ -9,13 +8,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !supabaseKey) {
-      console.error("❌ KEEP-ALIVE: Variáveis de ambiente faltando");
-      return res.status(500).json({
-        status: "error",
-        message: "Missing environment variables",
-        hasUrl: !!supabaseUrl,
-        hasKey: !!supabaseKey,
-      });
+      return res.status(503).json({ status: "unavailable" });
     }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
@@ -34,11 +27,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
 
       if (authError) {
-        throw new Error(`DB: ${error.message}, Auth: ${authError.message}`);
+        throw new Error("Keep-alive failed");
       }
 
       const elapsed = Date.now() - startTime;
-      console.log(`✅ KEEP-ALIVE OK (auth) | ${elapsed}ms | ${new Date().toISOString()}`);
 
       return res.status(200).json({
         status: "alive",
@@ -50,7 +42,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const elapsed = Date.now() - startTime;
-    console.log(`✅ KEEP-ALIVE OK (DB) | ${count ?? 0} rows | ${elapsed}ms | ${new Date().toISOString()}`);
 
     return res.status(200).json({
       status: "alive",
@@ -63,13 +54,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   } catch (err: unknown) {
     const elapsed = Date.now() - startTime;
-    const message = err instanceof Error ? err.message : "Unknown error";
-    console.error(`❌ KEEP-ALIVE FALHOU | ${elapsed}ms | ${message}`);
+    console.error("Keep-alive failed");
 
     return res.status(500).json({
       status: "error",
       supabase: "disconnected",
-      error: message,
       timestamp: new Date().toISOString(),
       elapsed_ms: elapsed,
     });

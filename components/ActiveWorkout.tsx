@@ -45,7 +45,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
    const [userToggledVideo, setUserToggledVideo] = useState(false);
     const [restMinimized, setRestMinimized] = useState(true);
 
-    // AI Coach State
+    // Guided in-workout help state
     const [aiModalOpen, setAiModalOpen] = useState(false);
     const [aiQuery, setAiQuery] = useState('');
     const [aiResponse, setAiResponse] = useState('');
@@ -82,9 +82,17 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
         try {
             const response = await getRealAIResponse(promptContext + "\n" + specificQuery, profile, lang);
-            setAiResponse(response);
+            setAiResponse(
+                response.startsWith('ERROR|') || response.startsWith('QUOTA_EXCEEDED|')
+                    ? (lang === Language.PT
+                        ? 'Ajuda indisponível agora. Se sentir dor, pare o exercício e escolha uma alternativa leve ou encerre o treino.'
+                        : lang === Language.ES
+                            ? 'Ayuda no disponible ahora. Si sientes dolor, detén el ejercicio y elige una alternativa ligera o termina el entrenamiento.'
+                            : 'Help unavailable right now. If you feel pain, stop the exercise and choose a light alternative or end the workout.')
+                    : response
+            );
         } catch (error) {
-            setAiResponse("Erro ao conectar com o Coach. Tente novamente.");
+            setAiResponse("Ajuda indisponível agora. Se sentir dor, pare o exercício e escolha uma alternativa leve ou encerre o treino.");
         } finally {
             setAiLoading(false);
         }
@@ -606,7 +614,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                                     <Plus size={20} />
                                 </button>
                             </div>
-                            {/* AI Coach Modal */}
+                            {/* Guided in-workout help modal */}
                             {aiModalOpen && (
                                 <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-200">
                                     <div className="bg-slate-900 border border-indigo-500/30 w-full max-w-md rounded-[40px] p-6 shadow-2xl animate-in slide-in-from-bottom duration-300">
@@ -616,8 +624,8 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                                                     <Sparkles size={20} className="text-white" />
                                                 </div>
                                                 <div>
-                                                    <h3 className="font-black text-xl italic uppercase text-white">AI Coach</h3>
-                                                    <p className="text-xs text-indigo-400 font-bold uppercase tracking-widest">Powered by Gemini</p>
+                                                    <h3 className="font-black text-xl italic uppercase text-white">{lang === Language.PT ? 'Ajuda guiada' : lang === Language.ES ? 'Ayuda guiada' : 'Guided help'}</h3>
+                                                    <p className="text-xs text-indigo-400 font-bold uppercase tracking-widest">{lang === Language.PT ? 'Técnica · desconforto · aparelho ocupado' : lang === Language.ES ? 'Técnica · molestia · equipo ocupado' : 'Technique · discomfort · equipment busy'}</p>
                                                 </div>
                                             </div>
                                             <button onClick={() => setAiModalOpen(false)} className="p-2 bg-slate-800 rounded-full text-slate-400 hover:text-white">
@@ -629,7 +637,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                                             <div className="py-12 text-center space-y-4">
                                                 <div className="animate-spin w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full mx-auto" />
                                                 <p className="text-sm font-bold animate-pulse text-indigo-300">
-                                                    {lang === Language.PT ? 'Consultando o Coach...' : lang === Language.ES ? 'Consultando al Coach...' : 'Asking the Coach...'}
+                                                    {lang === Language.PT ? 'Buscando orientação...' : lang === Language.ES ? 'Buscando orientación...' : 'Getting guidance...'}
                                                 </p>
                                             </div>
                                         ) : aiResponse ? (
@@ -643,7 +651,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                                                     onClick={() => setAiResponse('')}
                                                     className="w-full py-4 bg-slate-800 rounded-2xl font-black uppercase text-sm hover:bg-slate-700 transition-colors"
                                                 >
-                                                    {lang === Language.PT ? 'Fazer outra pergunta' : lang === Language.ES ? 'Hacer otra pregunta' : 'Ask another question'}
+                                                    {lang === Language.PT ? 'Ver outras ajudas' : lang === Language.ES ? 'Ver otras ayudas' : 'See other help options'}
                                                 </button>
                                             </div>
                                         ) : (
@@ -686,7 +694,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                                                     </div>
                                                     <div className="text-left">
                                                         <p className="font-black uppercase text-sm text-white">
-                                                            {lang === Language.PT ? 'Substituir Exercício' : lang === Language.ES ? 'Reemplazar Ejercicio' : 'Substitute Exercise'}
+                                                            {lang === Language.PT ? 'Aparelho ocupado / substituir' : lang === Language.ES ? 'Equipo ocupado / reemplazar' : 'Equipment busy / substitute'}
                                                         </p>
                                                         <p className="text-xs text-slate-400">
                                                             {lang === Language.PT ? 'Alternativas imediatas' : lang === Language.ES ? 'Alternativas inmediatas' : 'Immediate alternatives'}

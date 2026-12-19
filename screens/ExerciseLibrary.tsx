@@ -188,6 +188,7 @@ export const ExerciseLibrary: React.FC<ExerciseLibraryProps> = ({ lang, onBack }
                                 <ExerciseVideoPlayer
                                     videoUrl={selectedExercise.videoUrl}
                                     exerciseName={selectedExercise.name[lang]}
+                                    lang={lang}
                                 />
                             </div>
                         </div>

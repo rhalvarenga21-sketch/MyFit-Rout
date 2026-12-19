@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { createClient } from "@supabase/supabase-js";
+import { randomBytes, timingSafeEqual } from "crypto";
 
 // =============================================================
 // MyFitRout - Hotmart Webhook (Vercel Serverless Function)
@@ -9,13 +10,26 @@ import { createClient } from "@supabase/supabase-js";
 // Supports: PT / EN / ES emails based on buyer country
 // =============================================================
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL || "",
-  process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+  process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL || "https://placeholder.supabase.co",
+  process.env.SUPABASE_SERVICE_ROLE_KEY || "placeholder-service-role-key",
   { auth: { autoRefreshToken: false, persistSession: false } }
 );
+
+const secureEqual = (received: unknown, expected: string) => {
+  if (typeof received !== "string") return false;
+  const receivedBuffer = Buffer.from(received);
+  const expectedBuffer = Buffer.from(expected);
+  return receivedBuffer.length === expectedBuffer.length &&
+    timingSafeEqual(receivedBuffer, expectedBuffer);
+};
+
+const escapeHtml = (value: unknown) => String(value ?? "")
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 // ---- Planos Hotmart → MyFitRout ----
 const OFFER_MAP: Record<string, { plan: string; tier: string }> = {
@@ -131,26 +145,8 @@ function getPlanDisplayName(plan: string, lang: "pt" | "en" | "es"): string {
 }
 
 export default async function handler(req: any, res: any) {
-  // ---- Health check (GET) ----
   if (req.method === "GET") {
-    const hasResendKey = !!process.env.RESEND_API_KEY;
-    const hasResendFrom = !!process.env.RESEND_FROM_EMAIL;
-    const hasSupabaseUrl = !!(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL);
-    const hasSupabaseKey = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const hasHottok = !!process.env.HOTMART_HOTTOK;
-
-    return res.status(200).json({
-      status: "ok",
-      service: "MyFitRout Hotmart Webhook",
-      config: {
-        RESEND_API_KEY: hasResendKey ? "✅" : "❌ MISSING",
-        RESEND_FROM_EMAIL: hasResendFrom ? "✅" : "❌ MISSING",
-        SUPABASE_URL: hasSupabaseUrl ? "✅" : "❌ MISSING",
-        SUPABASE_SERVICE_ROLE_KEY: hasSupabaseKey ? "✅" : "❌ MISSING",
-        HOTMART_HOTTOK: hasHottok ? "✅" : "⚠️ Not set",
-      },
-      timestamp: new Date().toISOString(),
-    });
+    return res.status(200).json({ status: "ok" });
   }
 
   // ---- Only POST allowed ----
@@ -159,56 +155,46 @@ export default async function handler(req: any, res: any) {
   }
 
   const startTime = Date.now();
-  console.log("\n" + "=".repeat(60));
-  console.log("🔔 HOTMART WEBHOOK RECEIVED -", new Date().toISOString());
-  console.log("=".repeat(60));
 
   try {
-    // 1. Parse body
-    const body = req.body;
-    console.log("📦 Event:", body.event);
-    console.log("📦 Payload ID:", body.id);
-    console.log("📦 Version:", body.version || "unknown");
-
-    // 2. Verify hottok (if configured)
     const hottok = process.env.HOTMART_HOTTOK;
-    if (hottok) {
-      const receivedToken =
-        body.hottok ||
-        req.headers["x-hotmart-hottok"] ||
-        "";
-      if (receivedToken !== hottok) {
-        console.log("❌ HOTTOK MISMATCH - Request rejected");
-        return res.status(401).json({ error: "Unauthorized" });
-      }
-      console.log("🔐 Hottok verified ✅");
+    if (!hottok) {
+      return res.status(503).json({ error: "Webhook unavailable" });
     }
 
-    // 3. Extract data
+    const body = req.body || {};
+    const receivedToken = body.hottok || req.headers["x-hotmart-hottok"] || "";
+    if (!secureEqual(receivedToken, hottok)) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    if (
+      !(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL) ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      !process.env.RESEND_API_KEY ||
+      !process.env.RESEND_FROM_EMAIL
+    ) {
+      return res.status(503).json({ error: "Webhook unavailable" });
+    }
+
     const event = body.event;
     const buyer = body.data?.buyer;
     const purchase = body.data?.purchase;
-    const product = body.data?.product;
     const subscription =
       body.data?.subscription || body.data?.purchase?.subscription;
     const offerCode = body.data?.purchase?.offer?.code || "";
-    const planInfo = OFFER_MAP[offerCode] || {
-      plan: "unknown",
-      tier: "unknown",
-    };
+    const planInfo = OFFER_MAP[offerCode];
+    if (
+      (event === "PURCHASE_APPROVED" || event === "PURCHASE_COMPLETE") &&
+      !planInfo
+    ) {
+      return res.status(422).json({ error: "Unknown offer" });
+    }
     const countryIso =
       purchase?.checkout_country?.iso ||
       buyer?.address?.country_iso ||
       "";
     const lang = detectLanguage(countryIso);
-
-    console.log("\n📊 EXTRACTED DATA:");
-    console.log("  Event:", event);
-    console.log("  Buyer:", buyer?.email, "-", buyer?.name);
-    console.log("  Product:", product?.name, `(ID: ${product?.id})`);
-    console.log("  Offer code:", offerCode, "→", planInfo.plan);
-    console.log("  Country:", countryIso, "→ Language:", lang);
-    console.log("  Subscription:", subscription?.subscriber_code || "N/A");
 
     // 4. Route by event type
     switch (event) {
@@ -219,13 +205,12 @@ export default async function handler(req: any, res: any) {
       case "PURCHASE_CANCELED":
       case "PURCHASE_REFUNDED":
       case "PURCHASE_CHARGEBACK":
-        return await handlePurchaseCanceled(buyer, event, startTime, res);
+        return await handlePurchaseCanceled(buyer, purchase, event, startTime, res);
 
       case "SUBSCRIPTION_CANCELLATION":
         return await handleSubscriptionCanceled(buyer, subscription, startTime, res);
 
       default:
-        console.log(`⚠️ Event "${event}" not handled - ignoring`);
         return res.status(200).json({
           success: true,
           message: `Event "${event}" acknowledged but not processed`,
@@ -233,11 +218,9 @@ export default async function handler(req: any, res: any) {
         });
     }
   } catch (error: any) {
-    console.error("❌ WEBHOOK ERROR:", error.message);
-    console.error(error.stack);
+    console.error("Hotmart webhook operation failed");
     return res.status(500).json({
       error: "Internal server error",
-      message: error.message,
     });
   }
 }
@@ -255,19 +238,28 @@ async function handlePurchaseApproved(
   res: any
 ) {
   if (!buyer?.email) {
-    console.log("❌ No buyer email in payload");
     return res.status(400).json({ error: "Buyer email missing" });
   }
 
   const email = buyer.email.toLowerCase().trim();
   const name = buyer.name || buyer.first_name || "Cliente";
   const firstName = buyer.first_name || name.split(" ")[0];
+  const transaction = purchase?.transaction || null;
 
-  console.log("\n🟢 PROCESSING PURCHASE APPROVED");
-  console.log("  Email:", email);
-  console.log("  Name:", name);
-  console.log("  Plan:", planInfo.plan);
-  console.log("  Language:", lang);
+  if (transaction) {
+    const { data: existingSubscription, error: lookupError } = await supabaseAdmin
+      .from("user_subscriptions")
+      .select("status")
+      .eq("hotmart_transaction", transaction)
+      .maybeSingle();
+    if (lookupError) {
+      return res.status(500).json({ success: false, error: "Subscription lookup failed" });
+    }
+    if (existingSubscription?.status === "active") {
+      return res.status(200).json({ success: true, duplicate: true });
+    }
+  }
+
 
   // --- Step 1: Create or retrieve Supabase user ---
   let userId: string | null = null;
@@ -283,7 +275,6 @@ async function handlePurchaseApproved(
 
     if (existing) {
       userId = existing.id;
-      console.log("  👤 User already exists:", userId);
     } else {
       tempPassword = generatePassword();
       const { data: newUser, error: createError } =
@@ -303,7 +294,7 @@ async function handlePurchaseApproved(
         });
 
       if (createError) {
-        console.error("  ❌ Error creating user:", createError.message);
+        console.error("Hotmart webhook operation failed");
         if (createError.message.includes("already been registered")) {
           const { data: retryList } =
             await supabaseAdmin.auth.admin.listUsers();
@@ -312,7 +303,6 @@ async function handlePurchaseApproved(
           );
           if (retryUser) {
             userId = retryUser.id;
-            console.log("  👤 Found existing user on retry:", userId);
           }
         } else {
           throw createError;
@@ -320,11 +310,10 @@ async function handlePurchaseApproved(
       } else {
         userId = newUser.user.id;
         isNewUser = true;
-        console.log("  ✅ New user created:", userId);
       }
     }
   } catch (err: any) {
-    console.error("  ❌ Supabase auth error:", err.message);
+    console.error("Hotmart webhook operation failed");
   }
 
   // --- Step 2: Save purchase in database ---
@@ -341,7 +330,7 @@ async function handlePurchaseApproved(
             tier: planInfo.tier,
             offer_code: offerCode,
             status: "active",
-            hotmart_transaction: purchase?.transaction || null,
+            hotmart_transaction: transaction,
             subscriber_code:
               purchase?.subscription?.subscriber?.code ||
               purchase?.subscription?.subscriber_code ||
@@ -355,12 +344,11 @@ async function handlePurchaseApproved(
         );
 
       if (upsertError) {
-        console.error("  ⚠️ DB upsert error:", upsertError.message);
+        console.error("Hotmart webhook operation failed");
       } else {
-        console.log("  ✅ Subscription saved in DB");
       }
     } catch (err: any) {
-      console.error("  ⚠️ DB error:", err.message);
+      console.error("Hotmart webhook operation failed");
     }
   }
 
@@ -383,11 +371,8 @@ async function handlePurchaseApproved(
       lang,
     });
 
-    console.log("\n📧 SENDING WELCOME EMAIL:");
-    console.log("  From:", process.env.RESEND_FROM_EMAIL);
-    console.log("  To:", email);
-    console.log("  Language:", lang);
 
+    const resend = new Resend(process.env.RESEND_API_KEY);
     const { data: emailResult, error: emailError } =
       await resend.emails.send({
         from: process.env.RESEND_FROM_EMAIL!,
@@ -397,17 +382,15 @@ async function handlePurchaseApproved(
       });
 
     if (emailError) {
-      console.error("  ❌ Email error:", emailError);
+      console.error("Hotmart webhook operation failed");
       return res.status(500).json({
         success: false,
         error: "Email send failed",
-        details: emailError,
         userId,
         duration: Date.now() - startTime + "ms",
       });
     }
 
-    console.log("  🎉 EMAIL SENT! ID:", emailResult?.id);
 
     return res.status(200).json({
       success: true,
@@ -420,7 +403,7 @@ async function handlePurchaseApproved(
       duration: Date.now() - startTime + "ms",
     });
   } catch (err: any) {
-    console.error("  ❌ Email send error:", err.message);
+    console.error("Hotmart webhook operation failed");
     return res.status(500).json({
       success: false,
       error: "Email send failed",
@@ -436,41 +419,41 @@ async function handlePurchaseApproved(
 // =============================================================
 async function handlePurchaseCanceled(
   buyer: any,
+  purchase: any,
   event: string,
   startTime: number,
   res: any
 ) {
   if (!buyer?.email) {
-    console.log("❌ No buyer email for cancellation");
     return res.status(400).json({ error: "Buyer email missing" });
   }
 
   const email = buyer.email.toLowerCase().trim();
-  console.log(`\n🔴 PROCESSING ${event}`);
-  console.log("  Email:", email);
 
   try {
-    const { error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from("user_subscriptions")
       .update({
         status: event === "PURCHASE_REFUNDED" ? "refunded" : "canceled",
         updated_at: new Date().toISOString(),
       })
       .eq("email", email);
+    if (purchase?.transaction) {
+      query = query.eq("hotmart_transaction", purchase.transaction);
+    }
+    const { error } = await query;
 
     if (error) {
-      console.error("  ⚠️ DB update error:", error.message);
+      console.error("Hotmart webhook operation failed");
     } else {
-      console.log("  ✅ Subscription deactivated");
     }
   } catch (err: any) {
-    console.error("  ⚠️ DB error:", err.message);
+    console.error("Hotmart webhook operation failed");
   }
 
   return res.status(200).json({
     success: true,
     event,
-    email,
     duration: Date.now() - startTime + "ms",
   });
 }
@@ -485,37 +468,36 @@ async function handleSubscriptionCanceled(
   res: any
 ) {
   if (!buyer?.email) {
-    console.log("❌ No buyer email for subscription cancellation");
     return res.status(400).json({ error: "Buyer email missing" });
   }
 
   const email = buyer.email.toLowerCase().trim();
-  console.log("\n🟡 PROCESSING SUBSCRIPTION CANCELLATION");
-  console.log("  Email:", email);
-  console.log("  Subscriber code:", subscription?.subscriber_code || subscription?.subscriber?.code || "N/A");
 
   try {
-    const { error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from("user_subscriptions")
       .update({
         status: "canceled",
         updated_at: new Date().toISOString(),
       })
       .eq("email", email);
+    const subscriberCode = subscription?.subscriber_code || subscription?.subscriber?.code;
+    if (subscriberCode) {
+      query = query.eq("subscriber_code", subscriberCode);
+    }
+    const { error } = await query;
 
     if (error) {
-      console.error("  ⚠️ DB update error:", error.message);
+      console.error("Hotmart webhook operation failed");
     } else {
-      console.log("  ✅ Subscription canceled in DB");
     }
   } catch (err: any) {
-    console.error("  ⚠️ DB error:", err.message);
+    console.error("Hotmart webhook operation failed");
   }
 
   return res.status(200).json({
     success: true,
     event: "SUBSCRIPTION_CANCELLATION",
-    email,
     duration: Date.now() - startTime + "ms",
   });
 }
@@ -525,13 +507,7 @@ async function handleSubscriptionCanceled(
 // =============================================================
 
 function generatePassword(): string {
-  const chars =
-    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  let password = "";
-  for (let i = 0; i < 10; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return password;
+  return randomBytes(18).toString("base64url");
 }
 
 function buildWelcomeEmail(params: {
@@ -548,6 +524,9 @@ function buildWelcomeEmail(params: {
     params;
 
   const htmlLang = lang === "pt" ? "pt-BR" : lang === "es" ? "es" : "en";
+  const safeFirstName = escapeHtml(firstName);
+  const safeEmail = escapeHtml(email);
+  const safePlanName = escapeHtml(planName);
 
   const credentialsBlock =
     isNewUser && tempPassword
@@ -557,7 +536,7 @@ function buildWelcomeEmail(params: {
         <table style="width:100%;border-collapse:collapse;">
           <tr>
             <td style="padding:6px 0;color:#374151;font-weight:500;">${t.emailLabel}</td>
-            <td style="padding:6px 0;color:#111827;font-family:monospace;">${email}</td>
+            <td style="padding:6px 0;color:#111827;font-family:monospace;">${safeEmail}</td>
           </tr>
           <tr>
             <td style="padding:6px 0;color:#374151;font-weight:500;">${t.passwordLabel}</td>
@@ -568,7 +547,7 @@ function buildWelcomeEmail(params: {
       </div>`
       : `
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px;margin:24px 0;">
-        <p style="margin:0;color:#1e40af;">${t.existingAccount.replace("{email}", email)}</p>
+        <p style="margin:0;color:#1e40af;">${t.existingAccount.replace("{email}", safeEmail)}</p>
       </div>`;
 
   return `<!DOCTYPE html>
@@ -581,9 +560,9 @@ function buildWelcomeEmail(params: {
       <p style="margin:8px 0 0;color:#a5b4fc;font-size:14px;">${t.tagline}</p>
     </div>
     <div style="background:#ffffff;padding:32px;border-radius:0 0 16px 16px;box-shadow:0 4px 6px rgba(0,0,0,0.05);">
-      <h2 style="margin:0 0 16px;color:#1e1b4b;font-size:22px;">${t.greeting.replace("{name}", firstName)}</h2>
+      <h2 style="margin:0 0 16px;color:#1e1b4b;font-size:22px;">${t.greeting.replace("{name}", safeFirstName)}</h2>
       <p style="color:#374151;font-size:16px;line-height:1.6;">
-        ${t.subscriptionActive.replace("{plan}", planName)}
+        ${t.subscriptionActive.replace("{plan}", safePlanName)}
       </p>
       ${credentialsBlock}
       <div style="text-align:center;margin:28px 0;">

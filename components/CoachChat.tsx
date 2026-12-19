@@ -3,9 +3,7 @@ import { Send, Sparkles, Loader, ChevronLeft, Dumbbell, Plus, ShieldCheck, Zap, 
 import { Language, UserProfile, FitnessGoal } from '../types';
 import { translations } from '../translations';
 import { getAIFeedback } from '../services/gemini';
-import { shouldUseRealAI, incrementAIUsage, getAIQuota } from '../services/aiQuota';
 import { getRealAIResponse } from '../services/realAI';
-import { AIQuotaDisplay } from './AIQuotaDisplay';
 import { EXERCISE_LIBRARY } from '../data/exercises';
 import { loadChatHistory, saveChatMessage, clearChatHistory as clearChatHistoryDB, exportChatHistory } from '../services/chatHistory';
 import { getWorkoutContextForAI } from '../services/workoutIntegration';
@@ -74,10 +72,6 @@ export const CoachChat: React.FC<CoachChatProps> = ({
         URL.revokeObjectURL(url);
     };
 
-    const quota = getAIQuota(profile.id, profile.subscription, profile.name);
-    const isAdmin = profile.name.toLowerCase().includes('rafa') ||
-        profile.id.toLowerCase().includes('dev') ||
-        profile.id.length < 5;
 
     // Carregar histórico ao montar
     useEffect(() => {
@@ -133,57 +127,36 @@ export const CoachChat: React.FC<CoachChatProps> = ({
         saveChatMessage(profile.id, 'user', textToSend);
 
         try {
-            const decision = shouldUseRealAI(textToSend, profile.id, profile.subscription, profile.name);
-            let aiResponse: string;
+            let aiResponse = '';
             let isLimit = false;
+            const workoutContext = await getWorkoutContextForAI(profile.id);
+            const history = messages
+                .filter(m => !m.content.startsWith('⚠️') && !m.content.startsWith('❌'))
+                .slice(-5)
+                .map(m => ({
+                    role: m.type === 'user' ? 'user' as const : 'model' as const,
+                    parts: [{ text: m.content }]
+                }));
+            const enrichedQuery = workoutContext
+                ? `${textToSend}\n\n[CONTEXTO DE TREINOS]:\n${workoutContext}`
+                : textToSend;
+            const rawResponse = await getRealAIResponse(enrichedQuery, profile, lang, history);
 
-            if (decision.useRealAI) {
-                incrementAIUsage(profile.id);
-
-                // Obter contexto de treinos
-                const workoutContext = await getWorkoutContextForAI(profile.id);
-
-                // Formata o histórico (últimas 5 mensagens) filtrando erros e avisos
-                const history = messages
-                    .filter(m => !m.content.startsWith('⚠️') && !m.content.startsWith('❌'))
-                    .slice(-5)
-                    .map(m => ({
-                        role: m.type === 'user' ? 'user' as const : 'model' as const,
-                        parts: [{ text: m.content }]
-                    }));
-
-                // Adicionar contexto de treinos à primeira mensagem se houver
-                const enrichedQuery = workoutContext
-                    ? `${textToSend}\n\n[CONTEXTO DE TREINOS]:\n${workoutContext}`
-                    : textToSend;
-
-                const rawResponse = await getRealAIResponse(enrichedQuery, profile, lang, history);
-
-                if (rawResponse.startsWith('QUOTA_EXCEEDED|') || rawResponse.includes('quota') || rawResponse.includes('429')) {
-                    isLimit = true;
-                    if (lang === Language.PT) {
-                        aiResponse = `⚠️ **Alta demanda no servidor!**\nO motor de Inteligência Real está recebendo muitas requisições agora. Aguarde 30-60 segundos ou mude para o plano **PRO** para ter prioridade máxima.`;
-                    } else {
-                        aiResponse = `⚠️ **High server demand!**\nThe Real Intelligence engine is busy. Please wait 30-60 seconds or upgrade to **PRO** for maximum priority.`;
-                    }
-                } else if (rawResponse.startsWith('ERROR|') || rawResponse.startsWith('❌')) {
-                    if (lang === Language.PT) {
-                        aiResponse = `❌ **Instabilidade Temporária**\nEstamos tendo uma oscilação na conexão com os servidores. Tente repetir sua pergunta em alguns instantes.`;
-                    } else {
-                        aiResponse = `❌ **Temporary Instability**\nWe are experiencing connection issues with the servers. Please try again in a few moments.`;
-                    }
-                } else {
-                    aiResponse = rawResponse;
-                }
-            } else {
+            if (rawResponse.startsWith('QUOTA_EXCEEDED|')) {
                 isLimit = true;
-                if (lang === Language.PT) {
-                    aiResponse = `⚠️ **Limite diário atingido!**\nSua jornada hoje foi incrível, mas para continuarmos essa conversa técnica e personalizada, que tal evoluir para o plano **PRO**?`;
-                } else if (lang === Language.ES) {
-                    aiResponse = `⚠️ **¡Límite diario alcanzado!**\nTu jornada hoy ha sido increíble. Para continuar con esta charla técnica y personalizada, ¿qué tal si te pasas al plan **PRO**?`;
-                } else {
-                    aiResponse = `⚠️ **Daily limit reached!**\nTo continue our personalized conversation, upgrade to **PRO** plan!`;
-                }
+                aiResponse = lang === Language.PT
+                    ? '⚠️ O Coach está ocupado agora. Aguarde um minuto e tente novamente.'
+                    : lang === Language.ES
+                        ? '⚠️ El Coach está ocupado ahora. Espera un minuto e inténtalo de nuevo.'
+                        : '⚠️ The Coach is busy right now. Wait a minute and try again.';
+            } else if (rawResponse.startsWith('ERROR|')) {
+                aiResponse = lang === Language.PT
+                    ? '❌ O Coach está indisponível no momento. Seu treino de hoje continua disponível na Home.'
+                    : lang === Language.ES
+                        ? '❌ El Coach no está disponible ahora. Tu entrenamiento de hoy sigue disponible en Inicio.'
+                        : '❌ The Coach is unavailable right now. Today’s workout is still available on Home.';
+            } else {
+                aiResponse = rawResponse;
             }
 
             const isTruncated = aiResponse.includes('[TRUNCATED_BY_LIMIT]');
@@ -328,20 +301,11 @@ export const CoachChat: React.FC<CoachChatProps> = ({
                         <div className={messages.length === 0 ? "opacity-0 translate-x-[-10px] transition-all duration-500" : "opacity-100 translate-x-0 transition-all duration-500"}>
                             <div className="flex items-center gap-2">
                                 <h2 className="text-lg font-black italic uppercase tracking-tighter text-white leading-none">Coach</h2>
-                                {isAdmin && (
-                                    <span className="bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded text-[7px] font-black text-amber-500 uppercase tracking-widest">Master Bypass</span>
-                                )}
                             </div>
                             <p className="text-[9px] font-black uppercase tracking-widest text-indigo-400 opacity-60">Intelligence</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-2 bg-slate-800/80 px-3 py-1.5 rounded-full border border-indigo-500/30 shadow-[0_0_15px_rgba(99,102,241,0.2)]">
-                            <Zap size={10} className="text-amber-500 fill-amber-500" />
-                            <span className="text-[10px] font-black text-white tracking-widest">
-                                {isAdmin ? 'UNLIMITED MASTER' : `${quota.limit - quota.used} ${lang === Language.PT ? 'Restantes' : lang === Language.ES ? 'Restantes' : 'Left'}`}
-                            </span>
-                        </div>
                         {messages.length > 0 && (
                             <>
                                 <button onClick={handleExportChat} className="p-2.5 bg-slate-800 rounded-xl text-slate-500 hover:text-indigo-400 active:scale-90 transition-all border border-white/5" title={t.videoPlayer.exportChat}>
@@ -557,11 +521,6 @@ export const CoachChat: React.FC<CoachChatProps> = ({
                         </button>
                     </div>
                 </div>
-                {messages.length === 0 && (
-                    <div className="mt-4 flex justify-center opacity-40 animate-in fade-in duration-1000">
-                        <AIQuotaDisplay quota={quota} subscription={profile.subscription} language={lang} onUpgrade={onUpgrade} />
-                    </div>
-                )}
             </div>
         </div>
     );

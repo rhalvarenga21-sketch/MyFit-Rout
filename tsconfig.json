@@ -25,5 +25,13 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "myfitrout-blog",
+    "scripts",
+    "api/*.BACKUP.ts",
+    "**/*.backup.ts"
+  ]
 }

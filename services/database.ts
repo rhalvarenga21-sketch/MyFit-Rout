@@ -31,8 +31,6 @@ export const syncProfileToCloud = async (profile: UserProfile): Promise<boolean>
         activity_level: profile.activityLevel,
         language: profile.language,
         country: profile.country,
-        subscription: profile.subscription,
-        subscription_active: profile.subscriptionActive,
         completed_days: profile.completedDays,
         custom_schedule: profile.customSchedule,
         training_days: profile.trainingDays,
@@ -98,8 +96,9 @@ export const fetchProfileFromCloud = async (userId: string): Promise<UserProfile
       customExercises: data.custom_exercises || [],
       completedDays: data.completed_days || [],
       subscription: data.subscription || SubscriptionPlan.NONE,
-      subscriptionActive: data.subscription_active || false,
-      hasPass: data.subscription_active || false,
+      subscriptionActive: data.subscription_active === true,
+      subscriptionPendingPlan: null,
+      hasPass: data.subscription_active === true,
       trialStartDate: data.trial_start_date || data.created_at || new Date().toISOString(),
     };
 
