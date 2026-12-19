@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Play, Clock, ShieldCheck, Activity, Edit3, X, Search, Plus, Dumbbell } from 'lucide-react';
 import { Exercise, PresetWorkout, Language, UserProfile, ExperienceLevel } from '../types';
-import { EXERCISE_LIBRARY } from '../data/exercises';
+import { BETA_EXERCISES } from '../data/betaCatalog';
 import { translations } from '../translations';
 
 
@@ -31,7 +31,7 @@ export const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({ workout, lang, o
     ];
 
     const loaded = allIds.map(id => {
-      const standard = EXERCISE_LIBRARY.find(e => e.id === id);
+      const standard = BETA_EXERCISES.find(e => e.id === id);
       const custom = profile.customExercises?.find(e => e.id === id);
       return standard || custom;
     }).filter((e): e is Exercise => !!e);
@@ -81,7 +81,7 @@ export const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({ workout, lang, o
   };
 
   const getAvailableExercises = () => {
-    const fullLib = [...EXERCISE_LIBRARY, ...(profile.customExercises || [])];
+    const fullLib = [...BETA_EXERCISES, ...(profile.customExercises || [])];
     if (!swapSearch) return fullLib.slice(0, 20);
 
     const lower = swapSearch.toLowerCase();

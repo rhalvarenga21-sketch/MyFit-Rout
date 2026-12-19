@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Play, Pause, Check, ChevronLeft, Timer, Weight, Repeat, Plus, Minus, Video, Sparkles, X, MessageSquare, AlertCircle } from 'lucide-react';
 import { ExerciseVideoPlayer } from './ExerciseVideoPlayer';
 import { PresetWorkout, Language, UserProfile, Exercise, ExperienceLevel } from '../types';
-import { EXERCISE_LIBRARY } from '../data/exercises';
+import { BETA_EXERCISES, BETA_EXERCISE_ALTERNATIVES } from '../data/betaCatalog';
 import { translations } from '../translations';
 import { getRealAIResponse } from '../services/realAI';
 
@@ -118,7 +118,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
         const initial = allExerciseIds
             .map(id => {
                 // Check both standard library and user's custom exercises
-                const standard = EXERCISE_LIBRARY.find(ex => ex.id === id);
+                const standard = BETA_EXERCISES.find(ex => ex.id === id);
                 const custom = profile.customExercises?.find(ex => ex.id === id);
                 return standard || custom;
             })
@@ -135,8 +135,15 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
     const getAvailableExercises = () => {
         // Merge standard library + profile custom exercises
-        const fullLib = [...EXERCISE_LIBRARY, ...(profile.customExercises || [])];
-        if (!swapSearch) return fullLib.slice(0, 20); // Default first 20
+        const fullLib = [...BETA_EXERCISES, ...(profile.customExercises || [])];
+        if (!swapSearch) {
+            const alternativeIds = currentExercise ? (BETA_EXERCISE_ALTERNATIVES[currentExercise.id] || []) : [];
+            const alternatives = alternativeIds
+                .map(id => BETA_EXERCISES.find(ex => ex.id === id))
+                .filter((ex): ex is Exercise => ex !== undefined);
+            const rest = fullLib.filter(ex => !alternativeIds.includes(ex.id) && ex.id !== currentExercise?.id);
+            return [...alternatives, ...rest].slice(0, 20);
+        }
 
         const lower = swapSearch.toLowerCase();
         return fullLib.filter(ex =>
@@ -214,41 +221,9 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
 
 
-    // FALLBACK LOGIC: Improved and more aggressive
-    // If current variant has no video, try to find ANY video for the same exercise type
-    let videoUrl = currentExercise?.videoUrl;
-
-    if ((!videoUrl || videoUrl === "") && currentExercise) {
-        // 1. Differentiate by muscle group to limit false positives
-        const targetMuscle = currentExercise.muscleGroup;
-
-        // 2. Get core words from English name (remove content in parenthesis)
-        // e.g. "Leg Extension (1.5 reps)" -> "Leg Extension"
-        const cleanName = currentExercise.name[Language.EN].split('(')[0].trim();
-
-        // 3. Create tokens (words) to match
-        // e.g. ["Leg", "Extension"]
-        const tokens = cleanName.split(' ').filter(w => w.length > 2); // Filter short words
-
-        // 4. Find best match in library
-        const fallbackEx = EXERCISE_LIBRARY.find(e => {
-            // Must be same muscle group
-            if (e.muscleGroup !== targetMuscle) return false;
-            // Must have a video
-            if (!e.videoUrl || e.videoUrl === "") return false;
-
-            // Check if it contains ALL core tokens
-            const eName = e.name[Language.EN];
-            return tokens.every(token => eName.includes(token));
-        });
-
-        if (fallbackEx) {
-            console.log(`[Video Fallback] Used video from ${fallbackEx.name[Language.EN]} for ${currentExercise.name[Language.EN]}`);
-            videoUrl = fallbackEx.videoUrl;
-        }
-    }
-
-    const exerciseDetails = currentExercise ? { ...currentExercise, videoUrl } : currentExercise;
+    // Sem fallback de vídeo parecido: se não há vídeo coerente do próprio
+    // exercício, o player mostra fallback honesto em vez de enganar o usuário.
+    const exerciseDetails = currentExercise;
 
     // Initialize logs for all exercises
     useEffect(() => {

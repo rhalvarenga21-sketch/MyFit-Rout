@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRESET_WORKOUTS } from '../data/workouts';
+import { BETA_PRESET_ID_SET } from '../data/betaCatalog';
 import { ExperienceLevel, FitnessGoal, UserProfile } from '../types';
 import { buildScheduleFromDays, recommendPresetIds } from '../utils/schedule';
 
@@ -35,6 +36,9 @@ describe('beta workout route', () => {
               const preset = presetById.get(id);
               expect(preset, `missing preset ${id}`).toBeDefined();
               expect(preset?.environment).toBe(trainingEnvironment);
+              expect(BETA_PRESET_ID_SET.has(id)).toBe(true);
+              expect(id.startsWith('bs-')).toBe(false);
+              expect(id.startsWith('hiit-')).toBe(false);
               expect(levelRank[preset!.difficulty]).toBeLessThanOrEqual(levelRank[level]);
             });
           }
@@ -43,11 +47,11 @@ describe('beta workout route', () => {
     }
   });
 
-  it('gives a beginner at the gym a balanced three-day strength route', () => {
+  it('gives a beginner at the gym a Full Body A/B/C route, not Bro Split', () => {
     expect(recommendPresetIds(profile({ goal: FitnessGoal.STRENGTHEN }), 3)).toEqual([
-      'bs-beg-gym-chest',
-      'bs-beg-gym-back',
-      'bs-beg-gym-legs',
+      'fb-gym-1',
+      'fb-gym-2',
+      'fb-gym-3',
     ]);
   });
 
@@ -67,6 +71,6 @@ describe('beta workout route', () => {
     expect(schedule.fri.type).toBe('WORKOUT');
     Object.values(schedule)
       .filter((day) => day.type === 'WORKOUT')
-      .forEach((day) => expect(presetById.has(day.presetWorkoutId!)).toBe(true));
+      .forEach((day) => expect(BETA_PRESET_ID_SET.has(day.presetWorkoutId!)).toBe(true));
   });
 });

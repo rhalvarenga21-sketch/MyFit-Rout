@@ -4,7 +4,7 @@ import { Language, UserProfile, FitnessGoal } from '../types';
 import { translations } from '../translations';
 import { getAIFeedback } from '../services/gemini';
 import { getRealAIResponse } from '../services/realAI';
-import { EXERCISE_LIBRARY } from '../data/exercises';
+import { BETA_EXERCISES } from '../data/betaCatalog';
 import { loadChatHistory, saveChatMessage, clearChatHistory as clearChatHistoryDB, exportChatHistory } from '../services/chatHistory';
 import { getWorkoutContextForAI } from '../services/workoutIntegration';
 
@@ -207,7 +207,7 @@ export const CoachChat: React.FC<CoachChatProps> = ({
         let match;
         while ((match = exerciseRegex.exec(response)) !== null) {
             const name = match[1].trim();
-            const exercise = EXERCISE_LIBRARY.find(ex =>
+            const exercise = BETA_EXERCISES.find(ex =>
                 ex.name.PT.toLowerCase() === name.toLowerCase() ||
                 ex.name.EN.toLowerCase() === name.toLowerCase() ||
                 ex.name.ES.toLowerCase() === name.toLowerCase()
@@ -455,7 +455,7 @@ export const CoachChat: React.FC<CoachChatProps> = ({
                                                 <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40">Técnica</p>
                                                 <div className="grid gap-2.5">
                                                     {msg.suggestedExercises.map(exId => {
-                                                        const ex = EXERCISE_LIBRARY.find(e => e.id === exId);
+                                                        const ex = BETA_EXERCISES.find(e => e.id === exId);
                                                         return ex ? (
                                                             <div key={exId} className="flex items-center gap-3 p-3 bg-slate-900/60 rounded-2xl border border-white/5 group hover:bg-slate-900 transition-colors">
                                                                 <div className="p-2.5 bg-indigo-500/10 rounded-xl text-indigo-400"><Dumbbell size={16} /></div>

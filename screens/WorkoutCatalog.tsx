@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Search, Filter, X, Calendar } from 'lucide-react';
 import { PresetWorkout, CustomWorkout, Language, BodyAreaTag, WorkoutCategory, UserProfile, ExperienceLevel } from '../types';
-import { PRESET_WORKOUTS } from '../data/workouts';
+import { BETA_PRESETS } from '../data/betaCatalog';
 import { WorkoutCard } from '../components/WorkoutCard';
 import { translations } from '../translations';
 
@@ -29,7 +29,7 @@ export const WorkoutCatalog: React.FC<WorkoutCatalogProps> = ({ lang, profile, o
   const t = translations[lang] as any;
 
   const allWorkouts: (PresetWorkout | CustomWorkout)[] = [
-    ...PRESET_WORKOUTS,
+    ...BETA_PRESETS,
     ...profile.customWorkouts
   ];
 
@@ -127,8 +127,8 @@ export const WorkoutCatalog: React.FC<WorkoutCatalogProps> = ({ lang, profile, o
         {environment && (
           <div className="space-y-3 animate-in slide-in-from-left fade-in duration-300">
             <h3 className="text-[10px] font-black uppercase tracking-[0.2em] opacity-30 px-2">2. {t.onboarding.step3}</h3>
-            <div className="grid grid-cols-3 gap-2">
-              {[ExperienceLevel.BEGINNER, ExperienceLevel.INTERMEDIATE, ExperienceLevel.ADVANCED].map(lvl => (
+            <div className="grid grid-cols-2 gap-2">
+              {[ExperienceLevel.BEGINNER, ExperienceLevel.INTERMEDIATE].map(lvl => (
                 <button
                   key={lvl}
                   onClick={() => { setLevel(lvl); setMacro(null); setTagFilter(null); }}
@@ -161,11 +161,11 @@ export const WorkoutCatalog: React.FC<WorkoutCatalogProps> = ({ lang, profile, o
                 <span className="text-[10px] font-black uppercase tracking-widest">{t.categories.LOWER}</span>
               </button>
               <button
-                onClick={() => { setMacro(WorkoutCategory.CARDIO); setTagFilter(null); }}
-                className={`p-3 rounded-2xl border text-center transition-all ${macro === WorkoutCategory.CARDIO ? 'bg-indigo-600 border-indigo-500' : 'bg-slate-800 border-slate-700 opacity-60'}`}
+                onClick={() => { setMacro(WorkoutCategory.FULL_BODY); setTagFilter(null); }}
+                className={`p-3 rounded-2xl border text-center transition-all ${macro === WorkoutCategory.FULL_BODY ? 'bg-indigo-600 border-indigo-500' : 'bg-slate-800 border-slate-700 opacity-60'}`}
               >
                 <span className="block text-xl mb-1">🏃</span>
-                <span className="text-[10px] font-black uppercase tracking-widest">{t.categories.CARDIO}</span>
+                <span className="text-[10px] font-black uppercase tracking-widest">{t.categories.FULL_BODY || "Full Body"}</span>
               </button>
               {/* Full Body or others can go here if needed */}
             </div>

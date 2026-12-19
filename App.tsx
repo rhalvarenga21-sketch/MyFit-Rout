@@ -12,8 +12,7 @@ import {
   Language, UserProfile, DayPlan, UserRole, PresetWorkout, Gender, ActivityLevel, FitnessGoal, ExperienceLevel, CustomWorkout, SplitStyle, SubscriptionPlan, Exercise
 } from './types';
 import { translations } from './translations';
-import { PRESET_WORKOUTS } from './data/workouts';
-import { EXERCISE_LIBRARY } from './data/exercises';
+import { BETA_PRESETS } from './data/betaCatalog';
 import { getAIFeedback } from './services/gemini';
 import { WorkoutSummary } from './components/WorkoutSummary';
 import { ActiveWorkout } from './components/ActiveWorkout';
@@ -235,7 +234,7 @@ const App: React.FC = () => {
     const hasInvalidPreset = Object.values(schedule).some((day) =>
       day.type === 'WORKOUT' &&
       day.workoutSource !== 'CUSTOM' &&
-      (!day.presetWorkoutId || !PRESET_WORKOUTS.some((preset) => preset.id === day.presetWorkoutId))
+      (!day.presetWorkoutId || !BETA_PRESETS.some((preset) => preset.id === day.presetWorkoutId))
     );
     if (!hasInvalidPreset && Object.keys(schedule).length > 0) return loadedProfile;
     const trainingDays = loadedProfile.trainingDays?.length
@@ -393,7 +392,7 @@ const App: React.FC = () => {
     if (!profile.customSchedule) return t.plan.rest;
     const plan = profile.customSchedule[todayKey];
     if (!plan || plan.type === 'REST') return t.plan.rest;
-    const workout = PRESET_WORKOUTS.find(p => p.id === plan.presetWorkoutId)
+    const workout = BETA_PRESETS.find(p => p.id === plan.presetWorkoutId)
       || safeStartTodayRoutine(profile).preset;
     return workout.title[lang];
   }, [profile, lang, t]);
@@ -552,7 +551,7 @@ const resetCopy = {
                 const todayKey = dayNames[new Date().getDay()];
                 const plan = profile.customSchedule[todayKey];
                 const isRest = !plan || plan.type === 'REST';
-                const tags = plan?.focusTags || (plan?.presetWorkoutId ? PRESET_WORKOUTS.find(p => p.id === plan.presetWorkoutId)?.tags : []);
+                const tags = plan?.focusTags || (plan?.presetWorkoutId ? BETA_PRESETS.find(p => p.id === plan.presetWorkoutId)?.tags : []);
 
                 return (
                   <button onClick={() => isRest ? setView('schedule_manager') : handleStartRoutine()} className={`w-full p-6 rounded-3xl flex justify-between items-center shadow-lg transition-all group ${isRest ? 'bg-slate-700/50 hover:bg-slate-700' : 'bg-indigo-600 hover:bg-indigo-500'}`}>
@@ -887,7 +886,7 @@ const resetCopy = {
                 {['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => {
                   const plan = profile.customSchedule[day] || { type: 'REST' };
                   const isRest = plan.type === 'REST';
-                  const preset = plan.presetWorkoutId ? PRESET_WORKOUTS.find(p => p.id === plan.presetWorkoutId) : null;
+                  const preset = plan.presetWorkoutId ? BETA_PRESETS.find(p => p.id === plan.presetWorkoutId) : null;
 
                   return (
                     <div key={day} className={`p-5 rounded-3xl border border-slate-700/30 flex flex-col gap-3 transition-all ${isRest ? 'bg-slate-800/30' : 'bg-slate-800 shadow-lg'}`}>
@@ -1014,7 +1013,7 @@ const resetCopy = {
                         let maxIntersect = 0;
 
                         if (tempFocusTags.length > 0) {
-                          PRESET_WORKOUTS.forEach(w => {
+                          BETA_PRESETS.forEach(w => {
                             const intersect = w.tags.filter(t => tempFocusTags.includes(t as any)).length;
                             if (intersect > maxIntersect) {
                               maxIntersect = intersect;

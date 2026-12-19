@@ -1,5 +1,5 @@
 import { DayPlan, PresetWorkout, UserProfile } from '../types';
-import { PRESET_WORKOUTS } from '../data/workouts';
+import { BETA_PRESETS } from '../data/betaCatalog';
 import { buildScheduleFromDays, recommendPresetForGoal } from './schedule';
 
 export interface SmartStartResult {
@@ -16,15 +16,15 @@ export const safeStartTodayRoutine = (profile: UserProfile): SmartStartResult =>
     : buildScheduleFromDays(profile, profile.trainingDays || []);
   const dayPlan = schedule[todayKey] as DayPlan | undefined;
   const recommendedId = recommendPresetForGoal(profile, 0);
-  const recommendedPreset = PRESET_WORKOUTS.find((preset) => preset.id === recommendedId)
-    || PRESET_WORKOUTS[0];
+  const recommendedPreset = BETA_PRESETS.find((preset) => preset.id === recommendedId)
+    || BETA_PRESETS[0];
 
   if (!dayPlan || dayPlan.type === 'REST') {
     return { preset: recommendedPreset, isRestDay: true, autoAssigned: false };
   }
 
   const scheduledPreset = dayPlan.presetWorkoutId
-    ? PRESET_WORKOUTS.find((preset) => preset.id === dayPlan.presetWorkoutId)
+    ? BETA_PRESETS.find((preset) => preset.id === dayPlan.presetWorkoutId)
     : undefined;
 
   return scheduledPreset

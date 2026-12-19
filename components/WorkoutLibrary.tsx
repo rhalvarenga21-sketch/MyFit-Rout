@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Search, Filter, X } from 'lucide-react';
 import { Exercise, Language } from '../types';
-import { EXERCISE_LIBRARY } from '../data/exercises';
+import { BETA_EXERCISES } from '../data/betaCatalog';
 import { ExerciseCard } from './ExerciseCard';
 import { translations } from '../translations';
 
@@ -17,9 +17,9 @@ export const WorkoutLibrary: React.FC<WorkoutLibraryProps> = ({ lang, onAddExerc
   const [previewEx, setPreviewEx] = useState<Exercise | null>(null);
   const t = translations[lang] as any;
 
-  const muscles = Array.from(new Set(EXERCISE_LIBRARY.map(e => e.muscleGroup)));
+  const muscles = Array.from(new Set(BETA_EXERCISES.map(e => e.muscleGroup)));
 
-  const filtered = EXERCISE_LIBRARY.filter(ex => {
+  const filtered = BETA_EXERCISES.filter(ex => {
     const matchesSearch = ex.name[lang].toLowerCase().includes(search.toLowerCase());
     const matchesMuscle = !muscleFilter || ex.muscleGroup === muscleFilter;
     return matchesSearch && matchesMuscle;
