@@ -21,7 +21,7 @@ import { calculateDailyCalorieTarget, calculateWaterGoal, calculateBMR, calculat
 import { buildScheduleFromDays } from './utils/schedule';
 import { safeStartTodayRoutine } from './utils/safeStart';
 import { isPlausibleEmail, parsePasswordRecoveryCallback, validateNewPassword } from './utils/passwordRecovery';
-import { WEEK2_LANDING_URL, buildWeek2ManagerCsv, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
+import { WEEK2_LANDING_URL, WEEK2_PRIVACY_URL, buildWeek2ManagerCsv, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
 import { WorkoutCatalog } from './screens/WorkoutCatalog';
 import { NutritionTracker } from './components/NutritionTracker';
 import { ExerciseVideoPlayer } from './components/ExerciseVideoPlayer';
@@ -37,6 +37,39 @@ import { useAutoSave } from './hooks/useAutoSave';
 import { SyncStatus } from './components/SyncStatus';
 
 import { supabase } from './lib/supabase';
+
+const week2PrivacyCopy = (lang: Language) => lang === Language.PT ? {
+  link: 'Política de Dados e Retenção',
+  noticeTitle: 'Convite da sua academia',
+  notice: 'Você entrou por um link/QR da academia. Ela é a controladora dos dados e o WEEK2 atua como operador do piloto: usamos apenas os dados mínimos para guiar sua jornada e gerar relatório agregado para a academia. Seu email não é vendido nem usado para marketing próprio do WEEK2.',
+} : lang === Language.ES ? {
+  link: 'Política de Datos y Retención',
+  noticeTitle: 'Invitación de tu gimnasio',
+  notice: 'Entraste por un enlace/QR del gimnasio. El gimnasio es el responsable de los datos y WEEK2 actúa como encargado del piloto: usamos solo los datos mínimos para guiar tu jornada y generar un informe agregado para el gimnasio. Tu email no se vende ni se usa para marketing propio de WEEK2.',
+} : {
+  link: 'Data & Retention Policy',
+  noticeTitle: 'Invitation from your gym',
+  notice: 'You joined through a gym link/QR code. The gym is the data controller and WEEK2 acts as the pilot processor: we use only the minimum data needed to guide your journey and produce an aggregate report for the gym. Your email is not sold or used for WEEK2’s own marketing.',
+};
+
+const PrivacyPolicyLink: React.FC<{ lang: Language; className?: string }> = ({ lang, className = '' }) => (
+  <a href={WEEK2_PRIVACY_URL} target="_blank" rel="noreferrer" className={className || 'inline-flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest text-indigo-300 hover:text-indigo-200 underline underline-offset-4'}>
+    <ShieldCheck size={14} /> {week2PrivacyCopy(lang).link}
+  </a>
+);
+
+const Week2PrivacyNotice: React.FC<{ lang: Language; origin?: { gymSlug?: string; cohort?: string } | null; compact?: boolean }> = ({ lang, origin, compact = false }) => {
+  if (!origin?.gymSlug && !origin?.cohort) return null;
+  const copy = week2PrivacyCopy(lang);
+  return (
+    <section className={`${compact ? 'p-4' : 'p-5'} rounded-3xl border border-indigo-500/30 bg-indigo-500/10 text-left space-y-2`} aria-label={copy.noticeTitle}>
+      <p className="text-[10px] font-black uppercase tracking-widest text-indigo-300 flex items-center gap-2"><ShieldCheck size={14} /> {copy.noticeTitle}{origin.gymSlug ? ` · ${origin.gymSlug}` : ''}{origin.cohort ? ` · ${origin.cohort}` : ''}</p>
+      <p className="text-xs font-bold leading-relaxed text-slate-200">{copy.notice}</p>
+      <PrivacyPolicyLink lang={lang} />
+    </section>
+  );
+};
+
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
@@ -502,10 +535,10 @@ const resetCopy = {
   );
 
   if (authLoading) return <SyncLoader lang={lang} />;
-  if (!currentUser) return <Login lang={lang} setLang={setLang} onAuth={handleAuthSuccess} />;
+  if (!currentUser) return <Login lang={lang} setLang={setLang} onAuth={handleAuthSuccess} week2Origin={week2Origin} />;
   if (isSyncing && !profile) return <SyncLoader lang={lang} />;
   // Force onboarding ONLY if profile doesn't exist (first time user)
-  if (!profile) return <Onboarding lang={lang} user={currentUser} setLang={setLang} onComplete={saveProfile} existingProfile={profile} />;
+  if (!profile) return <Onboarding lang={lang} user={currentUser} setLang={setLang} onComplete={saveProfile} existingProfile={profile} week2Origin={week2Origin} />;
 
   // Smart Mini-Onboarding: Check for incomplete fields
   const missingFields = [];
@@ -515,7 +548,7 @@ const resetCopy = {
   if (!profile.country) missingFields.push('country');
 
   if (missingFields.length > 0) {
-    return <MiniOnboarding lang={lang} profile={profile} missingFields={missingFields} onComplete={saveProfile} />;
+    return <MiniOnboarding lang={lang} profile={profile} missingFields={missingFields} onComplete={saveProfile} week2Origin={week2Origin} />;
   }
 
 
@@ -597,12 +630,14 @@ const resetCopy = {
                   <p className="text-sm opacity-90 mt-2">{journey.workoutsCompleted} {lang===Language.PT?'treino(s) concluído(s)':lang===Language.ES?'entrenamiento(s) completado(s)':'workout(s) completed'} · {riskLabel}{journey.nextCheckpointDay ? ` · ${lang===Language.PT?'próximo marco: dia':lang===Language.ES?'próximo hito: día':'next milestone: day'} ${journey.nextCheckpointDay}` : ''}</p>
                   <div className="flex gap-2 mt-4">
                     <a href={WEEK2_LANDING_URL} target="_blank" rel="noreferrer" className="bg-white text-indigo-700 px-4 py-2 rounded-xl font-black text-xs uppercase">WEEK2 GYM</a>
+                    <PrivacyPolicyLink lang={lang} className="bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-black text-xs uppercase inline-flex items-center gap-2" />
                     <button onClick={() => {
                       const csv = buildWeek2ManagerCsv([{ gym_slug: profile.week2GymSlug || '', cohort: profile.week2Cohort || '', member_id: profile.id, member_name: profile.name, email: profile.email, joined_at: profile.week2JoinedAt || '', journey_day: journey.day, checkpoint: journey.checkpoint, workouts_completed: journey.workoutsCompleted, last_workout_day: journey.lastWorkoutDay || '', days_since_last: journey.daysSinceLast ?? '', risk: journey.risk }]);
                       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
                       const a = document.createElement('a'); a.href = url; a.download = 'week2-pilot-manager-report.csv'; a.click(); URL.revokeObjectURL(url);
                     }} className="bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-black text-xs uppercase">{lang===Language.PT?'Relatório do gestor (CSV)':lang===Language.ES?'Informe del gestor (CSV)':'Manager report (CSV)'}</button>
                   </div>
+                  <div className="mt-4"><Week2PrivacyNotice lang={lang} origin={{ gymSlug: profile.week2GymSlug, cohort: profile.week2Cohort }} compact /></div>
                 </section>
               );
             })()}
@@ -816,6 +851,7 @@ const resetCopy = {
                   </div>
 
                   <div className="bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 flex flex-col gap-4">
+                    <PrivacyPolicyLink lang={lang} className="w-full p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-black flex items-center justify-center gap-3 uppercase text-xs" />
                     <button onClick={handleLogout} className="w-full p-5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 font-black flex items-center justify-center gap-3 uppercase text-xs">
                       <LogOut size={16} /> {t.profile.logout}
                     </button>
@@ -1183,6 +1219,11 @@ const resetCopy = {
             />
           )
         }
+        {!isFullPage && (
+          <footer className="max-w-md mx-auto px-5 pb-28 pt-2 text-center">
+            <PrivacyPolicyLink lang={lang} />
+          </footer>
+        )}
       </main >
 
       <Analytics />
@@ -1291,7 +1332,7 @@ const resetCopy = {
 };
 
 
-const Login: React.FC<any> = ({ lang, setLang, onAuth }) => {
+const Login: React.FC<any> = ({ lang, setLang, onAuth, week2Origin }) => {
   const [mode, setMode] = useState<'signIn' | 'signUp' | 'forgotPassword'>('signIn');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
@@ -1343,7 +1384,8 @@ const Login: React.FC<any> = ({ lang, setLang, onAuth }) => {
   
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col p-10 items-center justify-center">
-      <div className="w-full max-w-md space-y-12">
+      <div className="w-full max-w-md space-y-8">
+        <Week2PrivacyNotice lang={lang} origin={week2Origin} />
         {/* Language Selector */}
         <div className="flex justify-center mb-4">
           <div className="bg-slate-800/80 p-1.5 rounded-2xl flex gap-1 border border-slate-700/50">
@@ -1458,6 +1500,7 @@ const Login: React.FC<any> = ({ lang, setLang, onAuth }) => {
               </button>
             )}
           </div>
+          <footer className="pt-2 text-center"><PrivacyPolicyLink lang={lang} /></footer>
         </div>
       </div>
     </div>
@@ -1500,7 +1543,7 @@ const MetricCard = ({ icon: Icon, label, value, hint }: any) => (
 );
 
 // Mini-Onboarding: Smart completion for missing fields only
-const MiniOnboarding: React.FC<{ lang: Language, profile: UserProfile, missingFields: string[], onComplete: (p: UserProfile) => void }> = ({ lang, profile, missingFields, onComplete }) => {
+const MiniOnboarding: React.FC<{ lang: Language, profile: UserProfile, missingFields: string[], onComplete: (p: UserProfile) => void, week2Origin?: { gymSlug?: string; cohort?: string } | null }> = ({ lang, profile, missingFields, onComplete, week2Origin }) => {
   const [formData, setFormData] = useState({ ...profile });
   const t = translations[lang] as any;
 
@@ -1597,6 +1640,7 @@ const MiniOnboarding: React.FC<{ lang: Language, profile: UserProfile, missingFi
             </div>
           )}
 
+          <Week2PrivacyNotice lang={lang} origin={week2Origin || { gymSlug: profile.week2GymSlug, cohort: profile.week2Cohort }} />
           <button
             onClick={handleSubmit}
             disabled={missingFields.includes('name') && (!formData.name || formData.name === 'Novo Usuário')}
@@ -1605,13 +1649,14 @@ const MiniOnboarding: React.FC<{ lang: Language, profile: UserProfile, missingFi
             <Check size={20} />
             {lang === Language.PT ? 'Continuar' : lang === Language.EN ? 'Continue' : 'Continuar'}
           </button>
+          <footer className="pt-2 text-center"><PrivacyPolicyLink lang={lang} /></footer>
         </div>
       </div>
     </div>
   );
 };
 
-const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile }) => {
+const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile, week2Origin }) => {
   const [selectedDays, setSelectedDays] = useState<string[]>(existingProfile?.trainingDays?.length ? existingProfile.trainingDays : ['mon', 'wed', 'fri']);
   const [trainingEnvironment, setTrainingEnvironment] = useState<'GYM' | 'HOME'>(existingProfile?.trainingEnvironment || 'GYM');
   const [equipmentAccess, setEquipmentAccess] = useState<'FULL_GYM' | 'DUMBBELLS' | 'BODYWEIGHT'>(existingProfile?.equipmentAccess || 'FULL_GYM');
@@ -1695,6 +1740,7 @@ const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile }) 
           <p className="text-sm font-bold text-slate-300">{copy.subtitle}</p>
           <p className="text-xs font-bold text-slate-500">{copy.why}</p>
         </div>
+        <Week2PrivacyNotice lang={lang} origin={week2Origin} />
 
         <section className="space-y-3">
           <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">{copy.days}</h3>
@@ -1739,6 +1785,7 @@ const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile }) 
         </label>
 
         <button onClick={finish} className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-3xl font-black text-xl shadow-xl active:scale-95 transition-all uppercase tracking-tighter italic">{copy.finish}</button>
+        <footer className="pt-1 text-center"><PrivacyPolicyLink lang={lang} /></footer>
       </div>
     </div>
   );

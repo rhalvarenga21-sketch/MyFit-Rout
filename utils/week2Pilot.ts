@@ -1,4 +1,5 @@
 export const WEEK2_LANDING_URL = 'https://week2-swart.vercel.app/';
+export const WEEK2_PRIVACY_URL = 'https://week2-swart.vercel.app/#privacidade';
 export interface Week2Origin { gymSlug?: string; cohort?: string; source?: string; joinedAt?: string; }
 const SLUG = /^[a-z0-9][a-z0-9-]{1,63}$/;
 export function sanitizeWeek2Slug(value: string | null | undefined): string | undefined {

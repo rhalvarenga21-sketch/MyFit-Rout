@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWeek2ManagerCsv, captureWeek2Origin, parseWeek2Origin, sanitizeWeek2Slug, week2Journey } from '../utils/week2Pilot';
+import { WEEK2_PRIVACY_URL, buildWeek2ManagerCsv, captureWeek2Origin, parseWeek2Origin, sanitizeWeek2Slug, week2Journey } from '../utils/week2Pilot';
 describe('WEEK2 pilot cohort', () => {
   it('parses and sanitizes gym/cohort/source', () => {
     expect(parseWeek2Origin('?gym=TJ-Reid Fitness&cohort=Jan-2027&source=QR', new Date('2027-01-01T00:00:00Z')))
@@ -22,6 +22,9 @@ describe('WEEK2 pilot cohort', () => {
     expect(week2Journey(start,['2027-01-01'],new Date('2027-01-08T12:00:00Z')).checkpoint).toBe('week2');
     expect(week2Journey(start,['2027-01-01'],new Date('2027-01-20T12:00:00Z'))).toMatchObject({checkpoint:'day30',risk:'high'});
     expect(week2Journey(start,['2027-04-01'],new Date('2027-04-02T12:00:00Z')).checkpoint).toBe('continue');
+  });
+  it('points privacy links to the public data and retention policy', () => {
+    expect(WEEK2_PRIVACY_URL).toBe('https://week2-swart.vercel.app/#privacidade');
   });
   it('escapes CSV cells', () => {
     expect(buildWeek2ManagerCsv([{gym_slug:'a',member_name:'Ana, "B"',risk:'low'}])).toContain('"Ana, ""B"""');
