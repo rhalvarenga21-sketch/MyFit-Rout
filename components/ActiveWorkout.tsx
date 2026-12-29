@@ -6,6 +6,7 @@ import { PresetWorkout, Language, UserProfile, Exercise, ExperienceLevel } from 
 import { BETA_EXERCISES, BETA_EXERCISE_ALTERNATIVES } from '../data/betaCatalog';
 import { translations } from '../translations';
 import { getRealAIResponse } from '../services/realAI';
+import { getStartingLoad } from '../utils/startingLoad';
 
 interface ActiveWorkoutProps {
     workout: PresetWorkout;
@@ -35,7 +36,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
     const t = translations[lang] as any;
     const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
     const [exerciseLogs, setExerciseLogs] = useState<ExerciseLog[]>([]);
-    const [currentWeight, setCurrentWeight] = useState(20);
+    const [currentWeight, setCurrentWeight] = useState(0);
     const [currentReps, setCurrentReps] = useState(10);
     const [currentSetIndex, setCurrentSetIndex] = useState(0);
     const [isResting, setIsResting] = useState(false);
@@ -128,6 +129,31 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
     }, [workout, customExercises]);
 
     const currentExercise = exercises[currentExerciseIndex];
+    const startingLoad = currentExercise
+        ? getStartingLoad(currentExercise, profile.level || ExperienceLevel.BEGINNER)
+        : { weightKg: 0, kind: 'other' as const, addedLoadOptional: true };
+    const loadCopy = lang === Language.PT ? {
+        bodyweight: 'Peso corporal · sem carga extra necessária',
+        band: 'Elástico · ajuste a tensão, sem peso extra',
+        startLight: 'Comece leve. Ajuste se estiver fácil ou pesado demais.',
+        addedWeight: 'Carga extra opcional (kg)',
+    } : lang === Language.ES ? {
+        bodyweight: 'Peso corporal · sin carga extra necesaria',
+        band: 'Banda elástica · ajusta la tensión, sin peso extra',
+        startLight: 'Empieza ligero. Ajusta si es demasiado fácil o pesado.',
+        addedWeight: 'Carga extra opcional (kg)',
+    } : {
+        bodyweight: 'Bodyweight · no added load needed',
+        band: 'Band · adjust tension, no added weight',
+        startLight: 'Start light. Adjust if it feels too easy or too heavy.',
+        addedWeight: 'Optional added load (kg)',
+    };
+
+    useEffect(() => {
+        if (!currentExercise) return;
+        setCurrentWeight(getStartingLoad(currentExercise, profile.level || ExperienceLevel.BEGINNER).weightKg);
+        setCurrentReps(parseInt((currentExercise.reps || '10').split('-')[0]) || 10);
+    }, [currentExercise?.id, profile.level]);
 
     // SWAP & EDIT FEATURES
     const [swapModalOpen, setSwapModalOpen] = useState(false);
@@ -180,6 +206,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
         // Reset current set progress for this exercise
         setCurrentSetIndex(0);
+        setCurrentWeight(getStartingLoad(newExercise, profile.level || ExperienceLevel.BEGINNER).weightKg);
         setCurrentReps(parseInt((newExercise.reps || "10").split('-')[0]));
         setShowVideo(false);
         setUserToggledVideo(false);
@@ -392,15 +419,15 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
     }
 
     return (
-        <div className="min-h-screen bg-slate-900 text-white  p-6 space-y-6 pb-32">
+        <div className="mx-auto min-h-screen w-full max-w-3xl space-y-5 bg-slate-900 px-4 py-6 pb-32 text-white sm:px-6">
             {/* Header */}
             <div className="flex items-center justify-between">
                 <button onClick={onCancel} className="p-3 bg-slate-800 rounded-2xl border border-slate-700">
                     <ChevronLeft size={20} />
                 </button>
                 <div className="text-center flex-1">
-                    <p className="text-[10px] font-black uppercase opacity-40 tracking-widest">{t.activeWorkout.activeTraining}</p>
-                    <h2 className="font-black text-lg italic uppercase tracking-tighter">{workout.title[lang]}</h2>
+                    <p className="text-xs font-black uppercase opacity-50 tracking-widest">{t.activeWorkout.activeTraining}</p>
+                    <h2 className="font-black text-xl italic uppercase tracking-tighter sm:text-2xl">{workout.title[lang]}</h2>
                 </div>
                 <button
                     onClick={() => { setAiModalOpen(true); setAiResponse(''); }}
@@ -411,10 +438,10 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
             </div>
 
             {/* Overall Progress */}
-            <div className="bg-slate-800 p-6 rounded-[35px] border border-slate-700/50">
+            <div className="bg-slate-800 p-5 rounded-[28px] border border-slate-700/50">
                 <div className="flex justify-between items-center mb-3">
-                    <span className="text-xs font-black uppercase opacity-40">{t.activeWorkout.generalProgress}</span>
-                    <span className="text-sm font-black text-indigo-400">{totalSetsCompleted}/{totalSetsTotal} {t.activeWorkout.sets}</span>
+                    <span className="text-sm font-black uppercase opacity-60">{t.activeWorkout.generalProgress}</span>
+                    <span className="text-base font-black text-indigo-300">{totalSetsCompleted}/{totalSetsTotal} {t.activeWorkout.sets}</span>
                 </div>
                 <div className="h-3 bg-slate-900 rounded-full overflow-hidden">
                     <div
@@ -427,7 +454,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
             {/* Rest Timer */}
             {isResting && (
                 restMinimized ? (
-                    <div className="fixed bottom-24 left-6 right-6 bg-orange-600 p-4 rounded-2xl flex items-center justify-between shadow-lg z-50 animate-in slide-in-from-bottom border border-orange-400">
+                    <div className="fixed bottom-24 left-4 right-4 mx-auto max-w-3xl bg-orange-600 p-4 rounded-2xl flex items-center justify-between shadow-lg z-50 animate-in slide-in-from-bottom border border-orange-400">
                         <div className="flex items-center gap-3">
                             <Timer size={24} className="text-white animate-pulse" />
                             <div>
@@ -476,31 +503,31 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
             {/* Current Exercise */}
             {!isResting && (
-                <div className="space-y-6">
+                <div className="space-y-5">
                     {/* Exercise Info */}
-                    <div className="bg-slate-800 p-8 rounded-[40px] border border-indigo-500/30">
+                    <div className="bg-slate-800 p-5 sm:p-7 rounded-[32px] border border-indigo-500/30">
                         <div className="flex justify-between items-start mb-4">
                             <div>
-                                <p className="text-[10px] font-black uppercase opacity-40 mb-1">
+                                <p className="text-xs font-black uppercase opacity-50 mb-1">
                                     {t.activeWorkout.exercise} {currentExerciseIndex + 1}/{exercises.length}
                                 </p>
                                 <div className="flex items-center gap-3">
-                                    <h3 className="text-2xl font-black italic uppercase tracking-tighter">
+                                    <h3 className="text-2xl font-black italic uppercase tracking-tighter sm:text-3xl">
                                         {exerciseDetails?.name[lang]}
                                     </h3>
                                     <button
                                         onClick={() => setSwapModalOpen(true)}
-                                        className="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/30 rounded-lg text-indigo-300 text-[10px] font-black uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95"
+                                        className="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/30 rounded-lg text-indigo-300 text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95"
                                         title={t.activeWorkout?.swap || "Swap Exercise"}
                                     >
                                         <Repeat size={12} />
                                         {lang === Language.PT ? 'Trocar' : 'Swap'}
                                     </button>
                                 </div>
-                                <p className="text-xs opacity-60 mt-1">{exerciseDetails?.muscleGroup[lang]}</p>
+                                <p className="text-sm opacity-70 mt-1">{exerciseDetails?.muscleGroup[lang]}</p>
                             </div>
                             <div className="text-right">
-                                <p className="text-[10px] font-black uppercase opacity-40">{t.activeWorkout.set}</p>
+                                <p className="text-xs font-black uppercase opacity-50">{t.activeWorkout.set}</p>
                                 <p className="text-3xl font-black text-indigo-400">
                                     {currentSetIndex + 1}/{currentExercise.sets || 3}
                                 </p>
@@ -509,8 +536,8 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
                         {/* Target Reps */}
                         <div className="p-4 bg-slate-900/50 rounded-2xl border border-slate-700">
-                            <p className="text-[9px] font-black uppercase opacity-40 mb-1">{t.activeWorkout.target}</p>
-                            <p className="font-black">{currentExercise.reps || '10-12'} {t.activeWorkout.reps}</p>
+                            <p className="text-xs font-black uppercase opacity-50 mb-1">{t.activeWorkout.target}</p>
+                            <p className="text-lg font-black">{currentExercise.reps || '10-12'} {t.activeWorkout.reps}</p>
                         </div>
 
                         <div className="mt-4">
@@ -520,7 +547,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                         {exerciseDetails?.videoUrl && (
                             <button
                                 onPointerDown={(e) => { e.preventDefault(); setShowVideo(!showVideo); setUserToggledVideo(true); }}
-                                className="w-full mt-4 p-4 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center gap-2 font-black uppercase text-xs active:bg-slate-900/80 transition-colors"
+                                className="w-full mt-4 p-4 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center gap-2 font-black uppercase text-sm active:bg-slate-900/80 transition-colors"
                                 style={{ touchAction: 'manipulation' }}
                             >
                                 <Video size={16} className="text-indigo-400" />
@@ -542,14 +569,17 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                     </div>
 
                     {/* Log Set Form */}
-                    <div className="bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 space-y-6">
-                        <h4 className="font-black uppercase text-xs opacity-40 tracking-widest">{t.activeWorkout.logSet}</h4>
+                    <div className="bg-slate-800 p-5 sm:p-6 rounded-[28px] border border-slate-700/50 space-y-5">
+                        <h4 className="font-black uppercase text-sm opacity-60 tracking-widest">{t.activeWorkout.logSet}</h4>
 
                         {/* Weight Input */}
                         <div>
-                            <label className="text-[10px] font-black uppercase opacity-40 ml-2 mb-2 block">
-                                {t.activeWorkout.weight}
+                            <label className="text-xs font-black uppercase opacity-60 ml-2 mb-2 block">
+                                {startingLoad.addedLoadOptional ? loadCopy.addedWeight : t.activeWorkout.weight}
                             </label>
+                            <p className="ml-2 mb-3 text-sm font-bold text-indigo-200">
+                                {startingLoad.kind === 'bodyweight' ? loadCopy.bodyweight : startingLoad.kind === 'band' ? loadCopy.band : loadCopy.startLight}
+                            </p>
                             <div className="flex items-center gap-2">
                                 <button
                                     onClick={() => setCurrentWeight(Math.max(0, currentWeight - 2.5))}
@@ -574,7 +604,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
                         {/* Reps Input */}
                         <div>
-                            <label className="text-[10px] font-black uppercase opacity-40 ml-2 mb-2 block">
+                            <label className="text-xs font-black uppercase opacity-60 ml-2 mb-2 block">
                                 {t.activeWorkout.repetitions}
                             </label>
                             <div className="flex items-center gap-2">
@@ -724,23 +754,23 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
 
                         <button
                             onClick={skipSet}
-                            className="w-full p-4 rounded-2xl border border-slate-700 font-black uppercase text-xs opacity-60 hover:opacity-100 transition-all"
+                            className="w-full p-4 rounded-2xl border border-slate-700 font-black uppercase text-sm opacity-70 hover:opacity-100 transition-all"
                         >
                             {t.activeWorkout.skipSet}
                         </button>
 
                         <button
                             onClick={advanceExercise}
-                            className="w-full p-4 rounded-2xl border border-red-800/50 text-red-400 font-black uppercase text-xs opacity-60 hover:opacity-100 transition-all"
+                            className="w-full p-4 rounded-2xl border border-red-800/50 text-red-400 font-black uppercase text-sm opacity-70 hover:opacity-100 transition-all"
                         >
                             {lang === 'PT' ? 'Pular Exercício →' : lang === 'ES' ? 'Saltar Ejercicio →' : 'Skip Exercise →'}
                         </button>
                     </div>
 
                     {/* Sets Completed for Current Exercise */}
-                    <div className="bg-slate-800 p-6 rounded-[35px] border border-slate-700/50">
-                        <p className="text-[10px] font-black uppercase opacity-40 mb-4">{t.activeWorkout.setsCompleted}</p>
-                        <div className="grid grid-cols-5 gap-2">
+                    <div className="bg-slate-800 p-5 rounded-[28px] border border-slate-700/50">
+                        <p className="text-xs font-black uppercase opacity-50 mb-4">{t.activeWorkout.setsCompleted}</p>
+                        <div className="grid max-w-md grid-cols-3 gap-2 sm:grid-cols-5">
                             {exerciseLogs[currentExerciseIndex]?.sets.map((set, idx) => (
                                 <div
                                     key={idx}
