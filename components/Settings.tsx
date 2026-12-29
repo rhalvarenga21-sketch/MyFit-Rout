@@ -52,7 +52,7 @@ export const Settings: React.FC<SettingsProps> = ({ lang, setLang, theme, setThe
                                     <p className="text-[10px] opacity-60">{t.settings.privacyDesc}</p>
                                 </div>
                             </div>
-<span className="text-[10px] font-black uppercase tracking-widest text-emerald-300 bg-emerald-500/10 px-3 py-1 rounded-full">Privado</span>
+<span className="text-[10px] font-black uppercase tracking-widest text-emerald-300 bg-emerald-500/10 px-3 py-1 rounded-full">{lang===Language.PT?'Privado':lang===Language.ES?'Privado':'Private'}</span>
                         </div>
                     </div>
                 </section>

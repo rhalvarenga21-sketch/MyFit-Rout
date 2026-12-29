@@ -321,8 +321,8 @@ export const translations = {
       notificationsDesc: "Lembretes de treino e água",
       privacy: "Privacidade",
       privacyDesc: "Seus dados ficam privados; sem ranking público no beta",
-      version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
-      madeWith: "Feito com 💜 para atletas"
+      version: "WEEK2U · by MyFitRout",
+      madeWith: "Seus primeiros 90 dias, guiados"
     },
     calendar: {
       january: "JANEIRO",
@@ -720,8 +720,8 @@ export const translations = {
       notificationsDesc: "Workout and water reminders",
       privacy: "Privacy",
       privacyDesc: "Your data stays private; no public ranking in beta",
-      version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
-      madeWith: "Made with 💜 for athletes"
+      version: "WEEK2U · by MyFitRout",
+      madeWith: "Your first 90 days, guided"
     },
     calendar: {
       january: "JANUARY",
@@ -1119,8 +1119,8 @@ export const translations = {
       notificationsDesc: "Recordatorios de entrenamiento y agua",
       privacy: "Privacidad",
       privacyDesc: "Tus datos quedan privados; sin ranking público en beta",
-      version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
-      madeWith: "Hecho con 💜 para atletas"
+      version: "WEEK2U · by MyFitRout",
+      madeWith: "Tus primeros 90 días, guiados"
     },
     calendar: {
       january: "ENERO",
