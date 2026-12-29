@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Play, Pause, Check, ChevronLeft, Timer, Weight, Repeat, Plus, Minus, Video, Sparkles, X, MessageSquare, AlertCircle } from 'lucide-react';
 import { ExerciseVideoPlayer } from './ExerciseVideoPlayer';
+import { ExerciseGuide } from './ExerciseGuide';
 import { PresetWorkout, Language, UserProfile, Exercise, ExperienceLevel } from '../types';
 import { BETA_EXERCISES, BETA_EXERCISE_ALTERNATIVES } from '../data/betaCatalog';
 import { translations } from '../translations';
@@ -41,7 +42,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
     const [restTimeLeft, setRestTimeLeft] = useState(0);
 
     const [startTime] = useState(new Date());
-    const [showVideo, setShowVideo] = useState(true);
+    const [showVideo, setShowVideo] = useState(false);
    const [userToggledVideo, setUserToggledVideo] = useState(false);
     const [restMinimized, setRestMinimized] = useState(true);
 
@@ -512,17 +513,24 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({ workout, lang, use
                             <p className="font-black">{currentExercise.reps || '10-12'} {t.activeWorkout.reps}</p>
                         </div>
 
-                        {/* Video Toggle */}
-                        <button
-                            onPointerDown={(e) => { e.preventDefault(); setShowVideo(!showVideo); setUserToggledVideo(true); }}
-                            className="w-full mt-4 p-4 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center gap-2 font-black uppercase text-xs active:bg-slate-900/80 transition-colors"
-                            style={{ touchAction: 'manipulation' }}
-                        >
-                            <Video size={16} className="text-indigo-400" />
-                            {showVideo ? t.activeWorkout.hideVideo : t.activeWorkout.showVideo}
-                        </button>
+                        <div className="mt-4">
+                            <ExerciseGuide exercise={exerciseDetails} lang={lang} />
+                        </div>
 
-                        {showVideo && (
+                        {exerciseDetails?.videoUrl && (
+                            <button
+                                onPointerDown={(e) => { e.preventDefault(); setShowVideo(!showVideo); setUserToggledVideo(true); }}
+                                className="w-full mt-4 p-4 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center gap-2 font-black uppercase text-xs active:bg-slate-900/80 transition-colors"
+                                style={{ touchAction: 'manipulation' }}
+                            >
+                                <Video size={16} className="text-indigo-400" />
+                                {showVideo
+                                    ? (lang === Language.PT ? 'Ocultar movimento' : lang === Language.ES ? 'Ocultar movimiento' : 'Hide movement')
+                                    : (lang === Language.PT ? 'Ver movimento' : lang === Language.ES ? 'Ver movimiento' : 'Watch movement')}
+                            </button>
+                        )}
+
+                        {showVideo && exerciseDetails?.videoUrl && (
                             <div className="mt-4 animate-in slide-in-from-top-4 fade-in duration-300">
                                 <ExerciseVideoPlayer
                                     videoUrl={exerciseDetails?.videoUrl}

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Search, PlayCircle, ChevronLeft, X } from 'lucide-react';
 import { BETA_EXERCISES } from '../data/betaCatalog';
 import { ExerciseVideoPlayer } from '../components/ExerciseVideoPlayer';
+import { ExerciseGuide } from '../components/ExerciseGuide';
 import { Language } from '../types';
 
 interface ExerciseLibraryProps {
@@ -18,6 +19,7 @@ interface ExerciseLibraryProps {
 export const ExerciseLibrary: React.FC<ExerciseLibraryProps> = ({ lang, onBack }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedExercise, setSelectedExercise] = useState<(typeof BETA_EXERCISES)[number] | null>(null);
+  const [showVideo, setShowVideo] = useState(false);
 
   const filteredExercises = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -59,7 +61,7 @@ export const ExerciseLibrary: React.FC<ExerciseLibraryProps> = ({ lang, onBack }
         {filteredExercises.map((exercise) => (
           <button
             key={exercise.id}
-            onClick={() => setSelectedExercise(exercise)}
+            onClick={() => { setSelectedExercise(exercise); setShowVideo(false); }}
             className="p-4 rounded-2xl border bg-slate-800 border-slate-700 hover:border-emerald-500 flex items-center justify-between text-left transition-all"
           >
             <span>
@@ -90,24 +92,29 @@ export const ExerciseLibrary: React.FC<ExerciseLibraryProps> = ({ lang, onBack }
                 {selectedExercise.name[lang]}
               </h3>
             </div>
-            <div className="p-4">
-              <div className="rounded-2xl overflow-hidden shadow-2xl border border-slate-700">
-                <ExerciseVideoPlayer
-                  videoUrl={selectedExercise.videoUrl}
-                  exerciseName={selectedExercise.name[lang]}
-                  lang={lang}
-                />
-              </div>
+            <div className="max-h-[75vh] overflow-y-auto p-4">
+              <ExerciseGuide exercise={selectedExercise} lang={lang} />
+              {selectedExercise.videoUrl && (
+                <button
+                  onClick={() => setShowVideo(!showVideo)}
+                  className="mt-4 w-full rounded-2xl border border-slate-700 bg-slate-900 p-4 text-xs font-black uppercase"
+                >
+                  {showVideo
+                    ? (lang === Language.PT ? 'Ocultar movimento' : lang === Language.ES ? 'Ocultar movimiento' : 'Hide movement')
+                    : (lang === Language.PT ? 'Ver movimento' : lang === Language.ES ? 'Ver movimiento' : 'Watch movement')}
+                </button>
+              )}
+              {showVideo && selectedExercise.videoUrl && (
+                <div className="mt-4 rounded-2xl overflow-hidden shadow-2xl border border-slate-700">
+                  <ExerciseVideoPlayer
+                    videoUrl={selectedExercise.videoUrl}
+                    exerciseName={selectedExercise.name[lang]}
+                    lang={lang}
+                  />
+                </div>
+              )}
             </div>
             <div className="p-6 pt-2 space-y-4">
-              <div>
-                <p className="text-[10px] font-black uppercase opacity-40 mb-1">Técnica</p>
-                <ul className="list-disc list-inside text-xs text-slate-300 space-y-1">
-                  {selectedExercise.executionTips.map((tip, index) => (
-                    <li key={index}>{tip}</li>
-                  ))}
-                </ul>
-              </div>
               <div className="flex gap-2">
                 <div className="bg-slate-800 px-3 py-2 rounded-lg">
                   <p className="text-[9px] font-black uppercase opacity-40">Grupo</p>
