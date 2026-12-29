@@ -2,7 +2,7 @@ import { Language } from './types';
 
 export const translations = {
   [Language.PT]: {
-    welcome: "Bem-vindo ao MyFitRout",
+    welcome: "Bem-vindo ao WEEK2U",
     onboardingTitle: "Sua Longevidade, Nossa Prioridade",
     safetyNotes: "Notas de Segurança",
     commonMistakes: "Erros Comuns",
@@ -12,8 +12,8 @@ export const translations = {
     aiAssistant: "Coach",
     askAi: "Pergunte ao Coach",
     login: {
-      title: "MyFitRout",
-      subtitle: "Seu Coach de Alta Performance",
+      title: "WEEK2U",
+      subtitle: "Seus primeiros 90 dias, guiados",
       email: "E-mail",
       password: "Senha",
       signIn: "Entrar",
@@ -300,7 +300,7 @@ export const translations = {
     payment: {
       modalTitle: "Checkout Seguro",
       successTitle: "Pagamento Confirmado!",
-      successSubtitle: "Bem-vindo ao MyFitRout PRO. Seu plano {plan} está ativo.",
+      successSubtitle: "Bem-vindo ao WEEK2U PRO. Seu plano {plan} está ativo.",
       startButton: "Começar Agora",
       secureCheckout: "Checkout Seguro",
       encryption: "Criptografia 256-bit",
@@ -321,7 +321,7 @@ export const translations = {
       notificationsDesc: "Lembretes de treino e água",
       privacy: "Privacidade",
       privacyDesc: "Perfil público no ranking",
-      version: "MyFitRout v1.2.0 (Build 2026)",
+      version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
       madeWith: "Feito com 💜 para atletas"
     },
     calendar: {
@@ -390,7 +390,7 @@ export const translations = {
       header: "Partilhar Conquista",
       copy: "Copiar Texto",
       download: "Baixar Card",
-      join: "Baixe MyFitRout"
+      join: "Baixe WEEK2U"
     },
     videoPlayer: {
       comingSoon: "Em Breve",
@@ -401,7 +401,7 @@ export const translations = {
     }
   },
   [Language.EN]: {
-    welcome: "Welcome to MyFitRout",
+    welcome: "Welcome to WEEK2U",
     onboardingTitle: "Your Longevity, Our Priority",
     safetyNotes: "Safety Notes",
     commonMistakes: "Common Mistakes",
@@ -411,8 +411,8 @@ export const translations = {
     aiAssistant: "Coach",
     askAi: "Ask the Coach",
     login: {
-      title: "MyFitRout",
-      subtitle: "Your High Performance Coach",
+      title: "WEEK2U",
+      subtitle: "Your first 90 days, guided",
       email: "Email",
       password: "Password",
       signIn: "Sign In",
@@ -699,7 +699,7 @@ export const translations = {
     payment: {
       modalTitle: "Secure Checkout",
       successTitle: "Payment Confirmed!",
-      successSubtitle: "Welcome to MyFitRout PRO. Your {plan} plan is active.",
+      successSubtitle: "Welcome to WEEK2U PRO. Your {plan} plan is active.",
       startButton: "Start Now",
       secureCheckout: "Secure Checkout",
       encryption: "256-bit Encryption",
@@ -720,7 +720,7 @@ export const translations = {
       notificationsDesc: "Workout and water reminders",
       privacy: "Privacy",
       privacyDesc: "Public profile in ranking",
-      version: "MyFitRout v1.2.0 (Build 2026)",
+      version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
       madeWith: "Made with 💜 for athletes"
     },
     calendar: {
@@ -789,7 +789,7 @@ export const translations = {
       header: "Share Glory",
       copy: "Copy Text",
       download: "Download Card",
-      join: "Download MyFitRout"
+      join: "Download WEEK2U"
     },
     videoPlayer: {
       comingSoon: "Coming Soon",
@@ -800,7 +800,7 @@ export const translations = {
     }
   },
   [Language.ES]: {
-    welcome: "Bienvenido a MyFitRout",
+    welcome: "Bienvenido a WEEK2U",
     onboardingTitle: "Tu Longevidad, Nuestra Prioridad",
     safetyNotes: "Notas de Seguridad",
     commonMistakes: "Errores Comunes",
@@ -810,8 +810,8 @@ export const translations = {
     aiAssistant: "Coach",
     askAi: "Pregunta al Coach",
     login: {
-      title: "MyFitRout",
-      subtitle: "Tu Coach de Alto Rendimiento",
+      title: "WEEK2U",
+      subtitle: "Tus primeros 90 días, guiados",
       email: "Correo",
       password: "Contraseña",
       signIn: "Iniciar Sesión",
@@ -1098,7 +1098,7 @@ export const translations = {
     payment: {
       modalTitle: "Pago Seguro",
       successTitle: "¡Pago Confirmado!",
-      successSubtitle: "Bienvenido a MyFitRout PRO. Tu plan {plan} está activo.",
+      successSubtitle: "Bienvenido a WEEK2U PRO. Tu plan {plan} está activo.",
       startButton: "Empezar Ahora",
       secureCheckout: "Pago Seguro",
       encryption: "Encriptación 256-bit",
@@ -1119,7 +1119,7 @@ export const translations = {
       notificationsDesc: "Recordatorios de entrenamiento y agua",
       privacy: "Privacidad",
       privacyDesc: "Perfil público en ranking",
-      version: "MyFitRout v1.2.0 (Build 2026)",
+      version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
       madeWith: "Hecho con 💜 para atletas"
     },
     calendar: {
@@ -1188,7 +1188,7 @@ export const translations = {
       header: "Compartir Logro",
       copy: "Copiar Texto",
       download: "Descargar Tarjeta",
-      join: "Descarga MyFitRout"
+      join: "Descarga WEEK2U"
     },
     videoPlayer: {
       comingSoon: "Próximamente",
