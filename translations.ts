@@ -320,7 +320,7 @@ export const translations = {
       notifications: "Notificações",
       notificationsDesc: "Lembretes de treino e água",
       privacy: "Privacidade",
-      privacyDesc: "Perfil público no ranking",
+      privacyDesc: "Seus dados ficam privados; sem ranking público no beta",
       version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
       madeWith: "Feito com 💜 para atletas"
     },
@@ -719,7 +719,7 @@ export const translations = {
       notifications: "Notifications",
       notificationsDesc: "Workout and water reminders",
       privacy: "Privacy",
-      privacyDesc: "Public profile in ranking",
+      privacyDesc: "Your data stays private; no public ranking in beta",
       version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
       madeWith: "Made with 💜 for athletes"
     },
@@ -1118,7 +1118,7 @@ export const translations = {
       notifications: "Notificaciones",
       notificationsDesc: "Recordatorios de entrenamiento y agua",
       privacy: "Privacidad",
-      privacyDesc: "Perfil público en ranking",
+      privacyDesc: "Tus datos quedan privados; sin ranking público en beta",
       version: "WEEK2U v1.2.0 (Build 2026) · by MyFitRout",
       madeWith: "Hecho con 💜 para atletas"
     },

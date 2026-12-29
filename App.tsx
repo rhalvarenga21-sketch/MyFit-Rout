@@ -60,6 +60,16 @@ const PrivacyPolicyLink: React.FC<{ lang: Language; className?: string }> = ({ l
   </a>
 );
 
+const localizeFocusTag = (tag: string, lang: Language) => {
+  const key = tag.trim().toUpperCase();
+  const dict: Record<string, Record<string,string>> = {
+    PT:{LEGS:'PERNAS',CHEST:'PEITO',BACK:'COSTAS',CORE:'CORE',SHOULDERS:'OMBROS',GLUTES:'GLÚTEOS',BICEPS:'BÍCEPS',TRICEPS:'TRÍCEPS',CALVES:'PANTURRILHA',CARDIO:'CARDIO',ABS:'ABDÔMEN'},
+    EN:{LEGS:'LEGS',CHEST:'CHEST',BACK:'BACK',CORE:'CORE',SHOULDERS:'SHOULDERS',GLUTES:'GLUTES',BICEPS:'BICEPS',TRICEPS:'TRICEPS',CALVES:'CALVES',CARDIO:'CARDIO',ABS:'ABS'},
+    ES:{LEGS:'PIERNAS',CHEST:'PECHO',BACK:'ESPALDA',CORE:'CORE',SHOULDERS:'HOMBROS',GLUTES:'GLÚTEOS',BICEPS:'BÍCEPS',TRICEPS:'TRÍCEPS',CALVES:'PANTORRILLAS',CARDIO:'CARDIO',ABS:'ABDOMEN'},
+  };
+  return dict[lang]?.[key] || tag;
+};
+
 const Week2PrivacyNotice: React.FC<{ lang: Language; origin?: { gymSlug?: string; cohort?: string } | null; compact?: boolean }> = ({ lang, origin, compact = false }) => {
   if (!origin?.gymSlug && !origin?.cohort) return null;
   const copy = week2PrivacyCopy(lang);
@@ -611,7 +621,7 @@ const resetCopy = {
                       {!isRest && tags && tags.length > 0 && (
                         <div className="flex gap-1 mt-1">
                           {tags.slice(0, 3).map((t: string) => (
-                            <span key={t} className="text-[8px] font-black uppercase bg-indigo-100 px-2 py-0.5 rounded text-indigo-800">{t}</span>
+                            <span key={t} className="text-[8px] font-black uppercase bg-indigo-100 px-2 py-0.5 rounded text-indigo-800">{localizeFocusTag(t, lang)}</span>
                           ))}
                         </div>
                       )}
@@ -635,7 +645,6 @@ const resetCopy = {
                   <p className="text-[10px] font-black uppercase tracking-widest text-violet-300">WEEK2U · {profile.week2GymSlug || 'gym'}{profile.week2Cohort ? ` · ${profile.week2Cohort}` : ''}</p>
                   <h3 className="text-xl font-black mt-1">{labels[journey.checkpoint]} · {lang===Language.PT?'Dia':lang===Language.ES?'Día':'Day'} {journey.day}</h3>
                   <p className="text-sm text-slate-300 mt-1">{journey.workoutsCompleted} {lang===Language.PT?'treino(s) concluído(s)':lang===Language.ES?'entrenamiento(s) completado(s)':'workout(s) completed'} · {riskLabel}{journey.nextCheckpointDay ? ` · ${lang===Language.PT?'próximo marco: dia':lang===Language.ES?'próximo hito: día':'next milestone: day'} ${journey.nextCheckpointDay}` : ''}</p>
-                  <div className="mt-3"><PrivacyPolicyLink lang={lang} /></div>
                 </section>
               );
             })()}
@@ -693,7 +702,7 @@ const resetCopy = {
 
         {
           view === 'membership' && (
-            <div className="space-y-6 animate-in slide-in-from-right-6">
+            <div className="w-full max-w-3xl mx-auto space-y-6 animate-in slide-in-from-right-6">
               <button onClick={() => setView('me')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 flex items-center gap-2 font-black text-xs opacity-60"><ChevronLeft size={16} /> {t.nutrition.back}</button>
 
               <div className="flex justify-between items-center">
@@ -707,8 +716,10 @@ const resetCopy = {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="text-[10px] font-black uppercase opacity-40">{t.membership.status}</p>
-                    <p className={`text-xl font-black ${profile.subscriptionActive ? 'text-green-400' : profile.subscriptionPendingPlan ? 'text-amber-400' : 'text-rose-400'}`}>
-                      {profile.subscriptionActive
+                    <p className={`text-xl font-black ${(profile.week2GymSlug || profile.week2Cohort) || profile.subscriptionActive ? 'text-green-400' : profile.subscriptionPendingPlan ? 'text-amber-400' : 'text-rose-400'}`}>
+                      {(profile.week2GymSlug || profile.week2Cohort)
+                        ? (lang === Language.PT ? 'Piloto academia ativo · beta gratuita' : lang === Language.ES ? 'Piloto gimnasio activo · beta gratuita' : 'Gym pilot active · free beta')
+                        : profile.subscriptionActive
                         ? t.membership.active
                         : profile.subscriptionPendingPlan
                           ? (lang === Language.PT ? 'Pagamento pendente de confirmação' : lang === Language.ES ? 'Pago pendiente de confirmación' : 'Payment pending confirmation')
@@ -720,13 +731,13 @@ const resetCopy = {
 
                 <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-sm font-bold text-emerald-100">
                   {lang === Language.PT
-                    ? 'Beta gratuita, sem cartão. Os valores abaixo são referência do preço futuro; checkout e trial com cartão ficam desativados até a validação.'
+                    ? (profile.week2GymSlug || profile.week2Cohort) ? 'Você entrou pelo piloto da sua academia. Sem cobrança, sem cartão e sem plano para ativar agora — foque nos primeiros 90 dias.' : 'Beta gratuita, sem cartão. Os valores abaixo são referência do preço futuro; checkout e trial com cartão ficam desativados até a validação.'
                     : lang === Language.ES
-                      ? 'Beta gratuita, sin tarjeta. Los valores siguientes son referencia del precio futuro; checkout y prueba con tarjeta quedan desactivados hasta la validación.'
-                      : 'Free beta, no card required. Prices below are future-price references; checkout and card trial stay disabled until validation.'}
+                      ? (profile.week2GymSlug || profile.week2Cohort) ? 'Entraste por el piloto de tu gimnasio. Sin cobro, sin tarjeta y sin plan que activar ahora: enfócate en tus primeros 90 días.' : 'Beta gratuita, sin tarjeta. Los valores siguientes son referencia del precio futuro; checkout y prueba con tarjeta quedan desactivados hasta la validación.'
+                      : (profile.week2GymSlug || profile.week2Cohort) ? 'You joined through your gym pilot. No charge, no card and no plan to activate now — focus on your first 90 days.' : 'Free beta, no card required. Prices below are future-price references; checkout and card trial stay disabled until validation.'}
                 </div>
 
-                <div className="space-y-8">
+                {!(profile.week2GymSlug || profile.week2Cohort) && (<div className="space-y-8">
                   {/* 1. PLANO ESSENCIAL */}
                   <div
                     className={`p-6 rounded-3xl border-2 transition-all ${profile.subscription === SubscriptionPlan.ESSENTIAL ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-700 bg-slate-900/50 hover:bg-slate-800'}`}>
@@ -796,9 +807,8 @@ const resetCopy = {
                       </div>
                     </div>
                   </div>
-                </div>
-
-                {profile.subscriptionActive && (
+                </div>)}
+                {profile.subscriptionActive && !(profile.week2GymSlug || profile.week2Cohort) && (
                   <button onClick={() => alert(lang === Language.PT
                     ? 'Para cancelar, use o provedor onde assinou ou fale com o suporte. O app não altera a assinatura sem confirmação do provedor.'
                     : lang === Language.ES
@@ -814,16 +824,17 @@ const resetCopy = {
 
         {
           view === 'me' && (
-            <div className="space-y-6 animate-in slide-in-from-right-6">
+            <div className="w-full max-w-3xl mx-auto space-y-6 animate-in slide-in-from-right-6">
               <div className="flex justify-between items-center px-1">
                 <h2 className="text-2xl font-black uppercase italic tracking-tighter">{t.profile.title}</h2>
                 <div className="flex gap-2">
                   <button onClick={() => setView('settings')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 text-slate-400 hover:text-white transition-colors">
                     <SettingsIcon size={16} />
                   </button>
+                  {!(profile.week2GymSlug || profile.week2Cohort) && (
                   <button onClick={() => setView('membership')} className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400 transition-all">
                     <CreditCard size={16} />
-                  </button>
+                  </button>)}
                   <button onClick={() => setIsEditingProfile(!isEditingProfile)} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 text-slate-400">
                     {isEditingProfile ? <X size={16} /> : <Edit3 size={16} />}
                   </button>
@@ -837,7 +848,7 @@ const resetCopy = {
                     <h3 className="text-3xl font-black mb-1 italic uppercase tracking-tighter">{profile.name}</h3>
                     <div className="flex gap-2 justify-center">
                       <span className="text-[10px] font-black uppercase tracking-widest text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full">{t.profile.levels[profile.level]}</span>
-                      {profile.subscriptionActive && <span className="text-[10px] font-black uppercase tracking-widest text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full flex items-center gap-1"><Sparkles size={10} /> PRO</span>}
+                      {(profile.week2GymSlug || profile.week2Cohort) ? <span className="text-[10px] font-black uppercase tracking-widest text-emerald-300 bg-emerald-500/10 px-3 py-1 rounded-full">{lang===Language.PT?'Piloto academia ativo':lang===Language.ES?'Piloto gimnasio activo':'Gym pilot active'}</span> : profile.subscriptionActive && <span className="text-[10px] font-black uppercase tracking-widest text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full flex items-center gap-1"><Sparkles size={10} /> PRO</span>}
                     </div>
                   </div>
 
@@ -943,7 +954,7 @@ const resetCopy = {
 
         {
           view === 'schedule_manager' && (
-            <div className="space-y-6 animate-in slide-in-from-right">
+            <div className="w-full max-w-3xl mx-auto space-y-6 animate-in slide-in-from-right">
               <div className="flex items-center gap-4 px-2">
                 <button onClick={() => setView('home')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700/50 hover:bg-slate-700 text-white transition-all"><ChevronLeft size={16} /></button>
                 <div className="flex-1">
@@ -971,10 +982,10 @@ const resetCopy = {
                             {!isRest && (
                               <div className="flex flex-wrap gap-1 mt-1">
                                 {plan.focusTags ? plan.focusTags.map((tag: string) => (
-                                  <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{tag}</span>
+                                  <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{localizeFocusTag(tag, lang)}</span>
                                 )) : (
                                   preset?.tags?.map((tag: string) => (
-                                    <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{tag}</span>
+                                    <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{localizeFocusTag(tag, lang)}</span>
                                   ))
                                 )}
                               </div>
@@ -1217,11 +1228,6 @@ const resetCopy = {
             />
           )
         }
-        {!isFullPage && (
-          <footer className="max-w-5xl mx-auto px-5 pb-28 pt-2 text-center">
-            <PrivacyPolicyLink lang={lang} />
-          </footer>
-        )}
       </main >
 
       <Analytics />

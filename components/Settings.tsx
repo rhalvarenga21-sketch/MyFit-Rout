@@ -15,7 +15,7 @@ export const Settings: React.FC<SettingsProps> = ({ lang, setLang, theme, setThe
     const t = translations[lang] as any;
 
     return (
-        <div className="space-y-6 animate-in slide-in-from-right-6 pb-24">
+        <div className="w-full max-w-3xl mx-auto space-y-6 animate-in slide-in-from-right-6 pb-24">
             <div className="flex items-center gap-4">
                 <button onClick={onBack} className="p-3 bg-slate-800 rounded-2xl border border-slate-700 text-slate-400">
                     <ChevronLeft size={20} />
@@ -52,9 +52,7 @@ export const Settings: React.FC<SettingsProps> = ({ lang, setLang, theme, setThe
                                     <p className="text-[10px] opacity-60">{t.settings.privacyDesc}</p>
                                 </div>
                             </div>
-                            <button className="w-12 h-7 bg-emerald-500 rounded-full p-1 transition-colors">
-                                <div className="w-5 h-5 bg-white rounded-full shadow-md translate-x-5" />
-                            </button>
+<span className="text-[10px] font-black uppercase tracking-widest text-emerald-300 bg-emerald-500/10 px-3 py-1 rounded-full">Privado</span>
                         </div>
                     </div>
                 </section>
