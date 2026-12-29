@@ -64,7 +64,7 @@ export const ExerciseGuide: React.FC<{ exercise?: Exercise; lang: Language }> = 
   return (
     <section className="space-y-4" aria-label={text.title}>
       {hasApprovedImage && guide ? (
-        <figure className="relative overflow-hidden rounded-3xl border border-indigo-500/30 bg-slate-950">
+        <figure className="relative mx-auto w-full max-w-sm overflow-hidden rounded-3xl border border-indigo-500/30 bg-slate-950">
           {image ? (
             <img
               src={image}
@@ -92,16 +92,16 @@ export const ExerciseGuide: React.FC<{ exercise?: Exercise; lang: Language }> = 
           </figcaption>
         </figure>
       ) : (
-        <div className="rounded-3xl border border-dashed border-indigo-500/40 bg-indigo-500/10 p-4 text-xs font-bold text-indigo-200">
+        <div className="rounded-2xl border border-dashed border-indigo-500/40 bg-indigo-500/10 px-4 py-3 text-sm font-bold text-indigo-200">
           {text.fallback}
         </div>
       )}
 
       <div>
-        <h4 className="mb-3 text-xs font-black uppercase tracking-widest text-slate-300">{text.title}</h4>
-        <ol className="space-y-2">
+        <h4 className="mb-3 text-sm font-black uppercase tracking-widest text-slate-200">{text.title}</h4>
+        <ol className="grid gap-2 sm:grid-cols-2">
           {steps.map((step, index) => (
-            <li key={`${step}-${index}`} className="flex gap-3 rounded-2xl bg-slate-900/70 p-3 text-sm leading-relaxed text-slate-200">
+            <li key={`${step}-${index}`} className="flex gap-3 rounded-2xl bg-slate-900/70 p-3.5 text-base leading-relaxed text-slate-100">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-black text-white">
                 {index + 1}
               </span>
@@ -112,13 +112,13 @@ export const ExerciseGuide: React.FC<{ exercise?: Exercise; lang: Language }> = 
       </div>
 
       {cue && (
-        <div className="flex gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+        <div className="flex gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-base leading-relaxed text-emerald-100">
           <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-400" size={18} />
           <p><strong className="uppercase">{text.cue}: </strong>{cue}</p>
         </div>
       )}
       {mistake && (
-        <div className="flex gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+        <div className="flex gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-base leading-relaxed text-amber-100">
           <AlertTriangle className="mt-0.5 shrink-0 text-amber-400" size={18} />
           <p><strong className="uppercase">{text.mistake}: </strong>{mistake}</p>
         </div>
