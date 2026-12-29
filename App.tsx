@@ -21,6 +21,7 @@ import { calculateDailyCalorieTarget, calculateWaterGoal, calculateBMR, calculat
 import { buildScheduleFromDays } from './utils/schedule';
 import { safeStartTodayRoutine } from './utils/safeStart';
 import { isPlausibleEmail, parsePasswordRecoveryCallback, validateNewPassword } from './utils/passwordRecovery';
+import { WEEK2_LANDING_URL, buildWeek2ManagerCsv, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
 import { WorkoutCatalog } from './screens/WorkoutCatalog';
 import { NutritionTracker } from './components/NutritionTracker';
 import { ExerciseVideoPlayer } from './components/ExerciseVideoPlayer';
@@ -43,6 +44,7 @@ const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<{ id: string, email: string } | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
 
+  const [week2Origin] = useState(() => captureWeek2Origin(window.location.search));
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [lang, setLangState] = useState<Language>(() => StorageService.getLanguage() || Language.PT);
   const [resetPasswordMode, setResetPasswordMode] = useState(false);
@@ -229,7 +231,16 @@ const App: React.FC = () => {
     };
   }, []);
 
-  const normalizeProfileRoute = (loadedProfile: UserProfile): UserProfile => {
+  const attachWeek2Origin = (loadedProfile: UserProfile): UserProfile => week2Origin ? {
+    ...loadedProfile,
+    week2GymSlug: loadedProfile.week2GymSlug || week2Origin.gymSlug,
+    week2Cohort: loadedProfile.week2Cohort || week2Origin.cohort,
+    week2Source: loadedProfile.week2Source || week2Origin.source,
+    week2JoinedAt: loadedProfile.week2JoinedAt || week2Origin.joinedAt,
+  } : loadedProfile;
+
+  const normalizeProfileRoute = (rawProfile: UserProfile): UserProfile => {
+    const loadedProfile = attachWeek2Origin(rawProfile);
     const schedule = loadedProfile.customSchedule || {};
     const hasInvalidPreset = Object.values(schedule).some((day) =>
       day.type === 'WORKOUT' &&
@@ -283,7 +294,8 @@ const App: React.FC = () => {
     return () => { active = false; };
   }, [currentUser]);
 
-  const saveProfile = async (newP: UserProfile) => {
+  const saveProfile = async (rawP: UserProfile) => {
+    const newP = attachWeek2Origin(rawP);
     // 1. Save to state
     setProfile(newP);
     if (newP.language) StorageService.saveLanguage(newP.language);
@@ -570,6 +582,30 @@ const resetCopy = {
                 );
               })()}
             </section>
+
+            {(profile.week2GymSlug || profile.week2Cohort) && (() => {
+              const journey = week2Journey(profile.week2JoinedAt, profile.completedDays || []);
+              const labels: Record<string,string> = { week1:'Week 1', week2:'Week 2', day30:'Day 30', day90:'Day 90', continue:'Continue' };
+              const riskLabel = journey.risk === 'not_activated' ? (lang===Language.PT?'Ainda não ativou':lang===Language.ES?'Aún no activó':'Not activated yet')
+                : journey.risk === 'high' ? (lang===Language.PT?'Precisa de um empurrão':lang===Language.ES?'Necesita un empujón':'Needs a nudge')
+                : journey.risk === 'medium' ? (lang===Language.PT?'Voltando em breve?':lang===Language.ES?'¿Vuelves pronto?':'Coming back soon?')
+                : (lang===Language.PT?'No ritmo':lang===Language.ES?'En ritmo':'On track');
+              return (
+                <section className="bg-gradient-to-br from-violet-600 to-indigo-800 p-6 rounded-[35px] text-white shadow-xl">
+                  <p className="text-[10px] font-black uppercase tracking-widest opacity-70">WEEK2U · {profile.week2GymSlug || 'gym'}{profile.week2Cohort ? ` · ${profile.week2Cohort}` : ''}</p>
+                  <h3 className="text-2xl font-black mt-1">{labels[journey.checkpoint]} · {lang===Language.PT?'Dia':lang===Language.ES?'Día':'Day'} {journey.day}</h3>
+                  <p className="text-sm opacity-90 mt-2">{journey.workoutsCompleted} {lang===Language.PT?'treino(s) concluído(s)':lang===Language.ES?'entrenamiento(s) completado(s)':'workout(s) completed'} · {riskLabel}{journey.nextCheckpointDay ? ` · ${lang===Language.PT?'próximo marco: dia':lang===Language.ES?'próximo hito: día':'next milestone: day'} ${journey.nextCheckpointDay}` : ''}</p>
+                  <div className="flex gap-2 mt-4">
+                    <a href={WEEK2_LANDING_URL} target="_blank" rel="noreferrer" className="bg-white text-indigo-700 px-4 py-2 rounded-xl font-black text-xs uppercase">WEEK2 GYM</a>
+                    <button onClick={() => {
+                      const csv = buildWeek2ManagerCsv([{ gym_slug: profile.week2GymSlug || '', cohort: profile.week2Cohort || '', member_id: profile.id, member_name: profile.name, email: profile.email, joined_at: profile.week2JoinedAt || '', journey_day: journey.day, checkpoint: journey.checkpoint, workouts_completed: journey.workoutsCompleted, last_workout_day: journey.lastWorkoutDay || '', days_since_last: journey.daysSinceLast ?? '', risk: journey.risk }]);
+                      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                      const a = document.createElement('a'); a.href = url; a.download = 'week2-pilot-manager-report.csv'; a.click(); URL.revokeObjectURL(url);
+                    }} className="bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-black text-xs uppercase">{lang===Language.PT?'Relatório do gestor (CSV)':lang===Language.ES?'Informe del gestor (CSV)':'Manager report (CSV)'}</button>
+                  </div>
+                </section>
+              );
+            })()}
 
             <section className="bg-gradient-to-br from-indigo-600 to-indigo-800 p-8 rounded-[40px] text-white shadow-2xl relative overflow-hidden">
               <div className="absolute top-0 right-0 p-4 opacity-10 rotate-12"><Trophy size={120} /></div>
