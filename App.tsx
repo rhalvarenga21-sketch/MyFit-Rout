@@ -18,7 +18,7 @@ import { WorkoutSummary } from './components/WorkoutSummary';
 import { ActiveWorkout } from './components/ActiveWorkout';
 import { CompletedWorkoutSummary } from './components/CompletedWorkoutSummary';
 import { calculateDailyCalorieTarget, calculateWaterGoal, calculateBMR, calculateTDEE } from './utils/metrics';
-import { buildScheduleFromDays } from './utils/schedule';
+import { BEGINNER_MAX_TRAINING_DAYS, buildScheduleFromDays, resolveBeginnerTrainingDays, scheduleWorkoutDays } from './utils/schedule';
 import { safeStartTodayRoutine } from './utils/safeStart';
 import { isPlausibleEmail, parsePasswordRecoveryCallback, validateNewPassword } from './utils/passwordRecovery';
 import { WEEK2_LANDING_URL, WEEK2_PRIVACY_URL, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
@@ -280,14 +280,30 @@ const App: React.FC = () => {
       day.workoutSource !== 'CUSTOM' &&
       (!day.presetWorkoutId || !BETA_PRESETS.some((preset) => preset.id === day.presetWorkoutId))
     );
-    if (!hasInvalidPreset && Object.keys(schedule).length > 0) return loadedProfile;
-    const trainingDays = loadedProfile.trainingDays?.length
-      ? [...new Set(loadedProfile.trainingDays)].slice(0, 7)
-      : ['mon', 'wed', 'fri'];
+    const scheduledDays = scheduleWorkoutDays(schedule);
+    const isBeginner = (loadedProfile.level || ExperienceLevel.BEGINNER) === ExperienceLevel.BEGINNER;
+    const chosenDays = resolveBeginnerTrainingDays(loadedProfile, loadedProfile.trainingDays || []);
+    const scheduleExceedsBeginnerGuardrail = isBeginner && scheduledDays.length > BEGINNER_MAX_TRAINING_DAYS;
+    const scheduleMatchesChosenDays = scheduledDays.length === chosenDays.length &&
+      scheduledDays.every((day) => chosenDays.includes(day));
+
+    // Preserve a valid manual schedule within the beginner guardrail and
+    // derive trainingDays from it. Repair legacy seven-day schedules and
+    // schedules that no longer match the member's chosen training days.
+    if (!hasInvalidPreset && scheduledDays.length > 0 && !scheduleExceedsBeginnerGuardrail) {
+      if (scheduleMatchesChosenDays) return { ...loadedProfile, trainingDays: chosenDays };
+      if (scheduledDays.length <= BEGINNER_MAX_TRAINING_DAYS && !isBeginner) {
+        return { ...loadedProfile, trainingDays: scheduledDays };
+      }
+      if (isBeginner && scheduledDays.length <= BEGINNER_MAX_TRAINING_DAYS && loadedProfile.trainingDays?.length) {
+        return { ...loadedProfile, trainingDays: scheduledDays };
+      }
+    }
+
     return {
       ...loadedProfile,
-      trainingDays,
-      customSchedule: buildScheduleFromDays({ ...loadedProfile, trainingDays }, trainingDays),
+      trainingDays: chosenDays,
+      customSchedule: buildScheduleFromDays({ ...loadedProfile, trainingDays: chosenDays }, chosenDays),
     };
   };
 
@@ -935,7 +951,7 @@ const resetCopy = {
 
         {
           view === 'schedule_manager' && (
-            <div className="space-y-6 animate-in slide-in-from-right">
+            <div className="mx-auto w-full max-w-3xl space-y-5 animate-in slide-in-from-right">
               <div className="flex items-center gap-4 px-2">
                 <button onClick={() => setView('home')} className="p-3 bg-slate-800 rounded-2xl border border-slate-700/50 hover:bg-slate-700 text-white transition-all"><ChevronLeft size={16} /></button>
                 <div className="flex-1">
@@ -944,7 +960,25 @@ const resetCopy = {
                 </div>
               </div>
 
-              <div className="space-y-4 pb-24">
+              {(() => {
+                const workoutCount = DAYS.filter((day) => profile.customSchedule[day]?.type === 'WORKOUT').length;
+                const restCount = DAYS.length - workoutCount;
+                return (
+                  <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-indigo-500/25 bg-indigo-500/10 p-4 text-sm font-bold text-slate-200">
+                    <span className="rounded-full bg-indigo-600 px-3 py-1.5 text-white">
+                      {workoutCount} {lang === Language.PT ? 'treino(s)' : lang === Language.ES ? 'entrenamiento(s)' : 'workout(s)'}
+                    </span>
+                    <span className="rounded-full bg-slate-800 px-3 py-1.5 text-slate-200">
+                      {restCount} {lang === Language.PT ? 'dia(s) de descanso' : lang === Language.ES ? 'día(s) de descanso' : 'rest day(s)'}
+                    </span>
+                    <span className="text-slate-300">
+                      {lang === Language.PT ? 'Descanso também faz parte do plano.' : lang === Language.ES ? 'El descanso también forma parte del plan.' : 'Rest is part of the plan too.'}
+                    </span>
+                  </div>
+                );
+              })()}
+
+              <div className="space-y-3 pb-24">
                 {['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => {
                   const plan = profile.customSchedule[day] || { type: 'REST' };
                   const isRest = plan.type === 'REST';
@@ -958,15 +992,20 @@ const resetCopy = {
                             {t[day].substring(0, 3)}
                           </div>
                           <div>
-                            <p className={`font-black uppercase text-sm ${isRest ? 'opacity-50' : 'text-white'}`}>{isRest ? t.plan.rest : preset?.title[lang] || t.categories.CUSTOM}</p>
+                            <p className={`font-black uppercase text-base ${isRest ? 'text-slate-300' : 'text-white'}`}>{isRest ? t.plan.rest : preset?.title[lang] || t.categories.CUSTOM}</p>
+                            {isRest && (
+                              <p className="mt-1 text-sm font-bold text-slate-400">
+                                {lang === Language.PT ? 'Recuperação, sono e rotina leve.' : lang === Language.ES ? 'Recuperación, sueño y rutina ligera.' : 'Recovery, sleep and a light routine.'}
+                              </p>
+                            )}
 
                             {!isRest && (
                               <div className="flex flex-wrap gap-1 mt-1">
                                 {plan.focusTags ? plan.focusTags.map((tag: string) => (
-                                  <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{tag}</span>
+                                  <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{t.bodyParts[tag] || tag}</span>
                                 )) : (
                                   preset?.tags?.map((tag: string) => (
-                                    <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{tag}</span>
+                                    <span key={tag} className="text-[9px] font-bold uppercase tracking-widest bg-slate-700/50 text-slate-400 px-2 py-1 rounded border border-slate-600/50">{t.bodyParts[tag] || tag}</span>
                                   ))
                                 )}
                               </div>
@@ -1096,7 +1135,12 @@ const resetCopy = {
                           };
                         }
 
-                        saveProfile({ ...profile, customSchedule: newSchedule });
+                        const nextTrainingDays = DAYS.filter((day) => newSchedule[day]?.type === 'WORKOUT');
+                        if ((profile.level || ExperienceLevel.BEGINNER) === ExperienceLevel.BEGINNER && nextTrainingDays.length > BEGINNER_MAX_TRAINING_DAYS) {
+                          alert(lang === Language.PT ? 'Para começar, mantenha pelo menos 2 dias de descanso na semana.' : lang === Language.ES ? 'Para empezar, mantén al menos 2 días de descanso por semana.' : 'To start, keep at least 2 rest days each week.');
+                          return;
+                        }
+                        saveProfile({ ...profile, customSchedule: newSchedule, trainingDays: nextTrainingDays });
                         setEditingDay(null);
                       }}
                       className="w-full bg-indigo-600 py-5 rounded-2xl text-white font-black uppercase tracking-widest shadow-xl text-sm"
@@ -1119,8 +1163,13 @@ const resetCopy = {
                 profile={profile}
                 onSelect={(w) => { setSelectedWorkout(w); setView('workout_summary'); }}
                 onAssign={(w, day) => {
-                  const updated = { ...profile, customSchedule: { ...profile.customSchedule, [day]: { type: 'WORKOUT', workoutSource: 'PRESET', presetWorkoutId: w.id } as DayPlan } };
-                  saveProfile(updated);
+                  const nextSchedule = { ...profile.customSchedule, [day]: { type: 'WORKOUT', workoutSource: 'PRESET', presetWorkoutId: w.id } as DayPlan };
+                  const nextTrainingDays = DAYS.filter((item) => nextSchedule[item]?.type === 'WORKOUT');
+                  if ((profile.level || ExperienceLevel.BEGINNER) === ExperienceLevel.BEGINNER && nextTrainingDays.length > BEGINNER_MAX_TRAINING_DAYS) {
+                    alert(lang === Language.PT ? 'Para começar, mantenha pelo menos 2 dias de descanso na semana.' : lang === Language.ES ? 'Para empezar, mantén al menos 2 días de descanso por semana.' : 'To start, keep at least 2 rest days each week.');
+                    return;
+                  }
+                  saveProfile({ ...profile, customSchedule: nextSchedule, trainingDays: nextTrainingDays });
                   if (assigningToDay) {
                     setAssigningToDay(null);
                     setView('schedule_manager');
@@ -1209,11 +1258,6 @@ const resetCopy = {
             />
           )
         }
-        {!isFullPage && (
-          <footer className="max-w-5xl mx-auto px-5 pb-28 pt-2 text-center">
-            <PrivacyPolicyLink lang={lang} />
-          </footer>
-        )}
       </main >
 
       <Analytics />
@@ -1685,7 +1729,8 @@ const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile, we
 
   const finish = () => {
     if (selectedDays.length === 0) return alert(copy.chooseDay);
-    const trainingDays = DAYS.filter((day) => selectedDays.includes(day));
+    const level = startingPoint === 'RETURNING' ? ExperienceLevel.INTERMEDIATE : ExperienceLevel.BEGINNER;
+    const trainingDays = resolveBeginnerTrainingDays({ level }, DAYS.filter((day) => selectedDays.includes(day)));
     const emailName = String(user.email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
     const profileBase: UserProfile = {
       id: user.id,
@@ -1697,7 +1742,7 @@ const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile, we
       weight: existingProfile?.weight || 70,
       height: existingProfile?.height || 175,
       activityLevel: startingPoint === 'RETURNING' ? ActivityLevel.LIGHT : ActivityLevel.SEDENTARY,
-      level: startingPoint === 'RETURNING' ? ExperienceLevel.INTERMEDIATE : ExperienceLevel.BEGINNER,
+      level,
       trainingEnvironment,
       equipmentAccess,
       preferredDurationMinutes,
