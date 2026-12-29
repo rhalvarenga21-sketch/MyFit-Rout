@@ -156,6 +156,10 @@ export interface UserProfile {
   subscriptionPendingPlan?: SubscriptionPlan | null;
   hasPass: boolean;
   trialStartDate: string;
+  week2GymSlug?: string;
+  week2Cohort?: string;
+  week2Source?: string;
+  week2JoinedAt?: string;
 }
 
 export interface DayPlan {
