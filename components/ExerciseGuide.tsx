@@ -1,50 +1,83 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ImageIcon } from 'lucide-react';
 import { Exercise, Language } from '../types';
 import { getWeek2ExerciseGuide } from '../data/week2ExerciseGuides';
+import { loadWeek2ExerciseImage } from '../data/week2ExerciseImages';
 
 const copy = {
   [Language.PT]: {
     title: 'Como executar',
     cue: 'Foco',
     mistake: 'Evite',
-    review: 'Imagem em revisão técnica',
+    approved: 'Sequência WEEK2 aprovada',
+    loading: 'Carregando sequência WEEK2…',
     fallback: 'Instruções guiadas · sequência de imagens em revisão',
   },
   [Language.EN]: {
     title: 'How to perform',
     cue: 'Focus',
     mistake: 'Avoid',
-    review: 'Image under technique review',
+    approved: 'Approved WEEK2 sequence',
+    loading: 'Loading WEEK2 sequence…',
     fallback: 'Guided instructions · image sequence under review',
   },
   [Language.ES]: {
     title: 'Cómo ejecutar',
     cue: 'Enfoque',
     mistake: 'Evita',
-    review: 'Imagen en revisión técnica',
+    approved: 'Secuencia WEEK2 aprobada',
+    loading: 'Cargando secuencia WEEK2…',
     fallback: 'Instrucciones guiadas · secuencia de imágenes en revisión',
   },
 };
 
 export const ExerciseGuide: React.FC<{ exercise?: Exercise; lang: Language }> = ({ exercise, lang }) => {
+  const guide = exercise ? getWeek2ExerciseGuide(exercise.id) : undefined;
+  const [image, setImage] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setImage(null);
+    setImageFailed(false);
+    if (guide?.status === 'image-approved' && guide.imageSlug) {
+      loadWeek2ExerciseImage(guide.imageSlug)
+        .then((loaded) => {
+          if (!cancelled) setImage(loaded);
+        })
+        .catch(() => {
+          if (!cancelled) setImageFailed(true);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [guide?.imageSlug, guide?.status]);
+
   if (!exercise) return null;
-  const guide = getWeek2ExerciseGuide(exercise.id);
   const text = copy[lang];
   const steps = guide?.steps[lang] || exercise.executionTips.slice(0, 4);
   const cue = guide?.cue[lang] || exercise.executionTips[0];
   const mistake = guide?.mistake[lang] || exercise.commonMistakes[0];
+  const hasApprovedImage = guide?.status === 'image-approved' && Boolean(guide.imageSlug) && !imageFailed;
 
   return (
     <section className="space-y-4" aria-label={text.title}>
-      {guide?.image ? (
+      {hasApprovedImage && guide ? (
         <figure className="relative overflow-hidden rounded-3xl border border-indigo-500/30 bg-slate-950">
-          <img
-            src={guide.image}
-            alt={`${exercise.name[lang]} — ${guide.frames[lang].join(', ')}`}
-            className="block aspect-square w-full object-cover"
-            loading="lazy"
-          />
+          {image ? (
+            <img
+              src={image}
+              alt={`${exercise.name[lang]} — ${guide.frames[lang].join(', ')}`}
+              className="block aspect-square w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <div className="flex aspect-square w-full items-center justify-center bg-slate-950 px-6 text-center text-xs font-black uppercase tracking-wider text-indigo-200" role="status">
+              {text.loading}
+            </div>
+          )}
           <div className="pointer-events-none absolute inset-0 grid grid-cols-2 grid-rows-2">
             {guide.frames[lang].map((frame, index) => (
               <span key={frame} className={`flex p-2 ${index % 2 ? 'justify-end' : 'justify-start'} ${index > 1 ? 'items-end' : 'items-start'}`}>
@@ -54,8 +87,8 @@ export const ExerciseGuide: React.FC<{ exercise?: Exercise; lang: Language }> = 
               </span>
             ))}
           </div>
-          <figcaption className="flex items-center gap-2 bg-slate-950/90 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-amber-300">
-            <ImageIcon size={13} /> {text.review}
+          <figcaption className="flex items-center gap-2 bg-slate-950/90 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-emerald-300">
+            <ImageIcon size={13} /> {text.approved}
           </figcaption>
         </figure>
       ) : (
