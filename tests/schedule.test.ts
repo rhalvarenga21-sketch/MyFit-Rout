@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESET_WORKOUTS } from '../data/workouts';
 import { BETA_PRESET_ID_SET } from '../data/betaCatalog';
 import { ExperienceLevel, FitnessGoal, UserProfile } from '../types';
-import { buildScheduleFromDays, recommendPresetIds } from '../utils/schedule';
+import { buildScheduleFromDays, recommendPresetIds, resolveBeginnerTrainingDays, scheduleWorkoutDays } from '../utils/schedule';
 
 const profile = (overrides: Partial<UserProfile> = {}): UserProfile => ({
   goal: FitnessGoal.HEALTH,
@@ -72,5 +72,28 @@ describe('beta workout route', () => {
     Object.values(schedule)
       .filter((day) => day.type === 'WORKOUT')
       .forEach((day) => expect(BETA_PRESET_ID_SET.has(day.presetWorkoutId!)).toBe(true));
+  });
+});
+
+
+describe('beginner weekly guardrail', () => {
+  it('respects chosen beginner days and keeps rest days clear', () => {
+    const schedule = buildScheduleFromDays(profile(), ['fri', 'mon', 'wed']);
+    expect(scheduleWorkoutDays(schedule)).toEqual(['mon', 'wed', 'fri']);
+    expect(schedule.tue).toEqual({ type: 'REST' });
+    expect(schedule.sat).toEqual({ type: 'REST' });
+    expect(schedule.sun).toEqual({ type: 'REST' });
+  });
+
+  it('repairs a legacy seven-day beginner plan to Mon/Wed/Fri', () => {
+    const allDays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    expect(resolveBeginnerTrainingDays(profile(), allDays)).toEqual(['mon', 'wed', 'fri']);
+    expect(scheduleWorkoutDays(buildScheduleFromDays(profile(), allDays))).toEqual(['mon', 'wed', 'fri']);
+  });
+
+  it('keeps at least two rest days when a beginner chooses six days', () => {
+    const days = resolveBeginnerTrainingDays(profile(), ['mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+    expect(days).toHaveLength(5);
+    expect(days).not.toContain('sun');
   });
 });
