@@ -21,7 +21,9 @@ import { calculateDailyCalorieTarget, calculateWaterGoal, calculateBMR, calculat
 import { buildScheduleFromDays } from './utils/schedule';
 import { safeStartTodayRoutine } from './utils/safeStart';
 import { isPlausibleEmail, parsePasswordRecoveryCallback, validateNewPassword } from './utils/passwordRecovery';
-import { WEEK2_LANDING_URL, WEEK2_PRIVACY_URL, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
+import { WEEK2_PRIVACY_URL, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
+import { parseWeek2ManagerDemo } from './utils/week2Manager';
+import { Week2ManagerDemo } from './screens/Week2ManagerDemo';
 import { WorkoutCatalog } from './screens/WorkoutCatalog';
 import { NutritionTracker } from './components/NutritionTracker';
 import { ExerciseVideoPlayer } from './components/ExerciseVideoPlayer';
@@ -78,6 +80,7 @@ const App: React.FC = () => {
   const [authLoading, setAuthLoading] = useState(true);
 
   const [week2Origin] = useState(() => captureWeek2Origin(window.location.search));
+  const [week2ManagerDemo] = useState(() => parseWeek2ManagerDemo(window.location.search));
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [lang, setLangState] = useState<Language>(() => StorageService.getLanguage() || Language.PT);
   const [resetPasswordMode, setResetPasswordMode] = useState(false);
@@ -534,6 +537,9 @@ const resetCopy = {
     </div>
   );
 
+  // Manager demo is separate from the member app: fictional cohort only,
+  // no real member data until Supabase role + RLS are confirmed.
+  if (week2ManagerDemo) return <Week2ManagerDemo lang={lang} access={week2ManagerDemo} />;
   if (authLoading) return <SyncLoader lang={lang} />;
   if (!currentUser) return <Login lang={lang} setLang={setLang} onAuth={handleAuthSuccess} week2Origin={week2Origin} />;
   if (isSyncing && !profile) return <SyncLoader lang={lang} />;
@@ -629,7 +635,7 @@ const resetCopy = {
                   <p className="text-[10px] font-black uppercase tracking-widest text-violet-300">WEEK2U · {profile.week2GymSlug || 'gym'}{profile.week2Cohort ? ` · ${profile.week2Cohort}` : ''}</p>
                   <h3 className="text-xl font-black mt-1">{labels[journey.checkpoint]} · {lang===Language.PT?'Dia':lang===Language.ES?'Día':'Day'} {journey.day}</h3>
                   <p className="text-sm text-slate-300 mt-1">{journey.workoutsCompleted} {lang===Language.PT?'treino(s) concluído(s)':lang===Language.ES?'entrenamiento(s) completado(s)':'workout(s) completed'} · {riskLabel}{journey.nextCheckpointDay ? ` · ${lang===Language.PT?'próximo marco: dia':lang===Language.ES?'próximo hito: día':'next milestone: day'} ${journey.nextCheckpointDay}` : ''}</p>
-                  <a href={WEEK2_LANDING_URL} target="_blank" rel="noreferrer" className="inline-block mt-3 text-[11px] font-black uppercase tracking-widest text-indigo-300 underline underline-offset-4">WEEK2 GYM</a>
+                  <div className="mt-3"><PrivacyPolicyLink lang={lang} /></div>
                 </section>
               );
             })()}
