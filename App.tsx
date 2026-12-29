@@ -21,7 +21,7 @@ import { calculateDailyCalorieTarget, calculateWaterGoal, calculateBMR, calculat
 import { buildScheduleFromDays } from './utils/schedule';
 import { safeStartTodayRoutine } from './utils/safeStart';
 import { isPlausibleEmail, parsePasswordRecoveryCallback, validateNewPassword } from './utils/passwordRecovery';
-import { WEEK2_LANDING_URL, WEEK2_PRIVACY_URL, buildWeek2ManagerCsv, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
+import { WEEK2_LANDING_URL, WEEK2_PRIVACY_URL, captureWeek2Origin, week2Journey } from './utils/week2Pilot';
 import { WorkoutCatalog } from './screens/WorkoutCatalog';
 import { NutritionTracker } from './components/NutritionTracker';
 import { ExerciseVideoPlayer } from './components/ExerciseVideoPlayer';
@@ -580,15 +580,15 @@ const resetCopy = {
 
 
 
-      <main className={isFullPage ? "" : "max-w-md mx-auto p-5 pb-24"}>
+      <main className={isFullPage ? "" : "w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28"}>
         {view === 'home' && (
-          <div className="space-y-6 animate-in fade-in">
-            <section className="bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 shadow-xl">
+          <div className="grid gap-5 lg:grid-cols-2 animate-in fade-in">
+            <section className="lg:col-span-2 bg-gradient-to-br from-indigo-600 to-violet-800 p-6 sm:p-8 rounded-[35px] border border-indigo-400/30 shadow-2xl text-white">
 
 
               <div className="flex justify-between items-center mb-6">
-                <h3 className="font-black text-sm uppercase tracking-widest text-slate-400 flex items-center gap-2"><Clock size={16} /> {t.home.today}</h3>
-                <span className="text-[10px] font-black text-indigo-400 uppercase bg-indigo-500/10 px-2 py-1 rounded-md max-w-[150px] truncate">{todayWorkoutTitle}</span>
+                <h3 className="font-black text-sm uppercase tracking-widest text-white/80 flex items-center gap-2"><Clock size={16} /> {t.home.today}</h3>
+                <span className="text-[10px] font-black text-indigo-400 uppercase bg-indigo-500/10 px-2 py-1 rounded-md max-w-[220px] truncate text-white bg-white/15">{todayWorkoutTitle}</span>
               </div>
 
               {(() => {
@@ -599,21 +599,22 @@ const resetCopy = {
                 const tags = plan?.focusTags || (plan?.presetWorkoutId ? BETA_PRESETS.find(p => p.id === plan.presetWorkoutId)?.tags : []);
 
                 return (
-                  <button onClick={() => isRest ? setView('schedule_manager') : handleStartRoutine()} className={`w-full p-6 rounded-3xl flex justify-between items-center shadow-lg transition-all group ${isRest ? 'bg-slate-700/50 hover:bg-slate-700' : 'bg-indigo-600 hover:bg-indigo-500'}`}>
+                  <button onClick={handleStartRoutine} className="w-full p-6 rounded-3xl flex justify-between items-center shadow-lg transition-all group bg-white text-indigo-800 hover:bg-indigo-50">
                     <div>
-                      <span className={`font-black uppercase tracking-tight text-lg block ${isRest ? 'opacity-50' : 'text-white'}`}>{isRest ? t.home.restDay : t.home.startWorkout}</span>
+                      <span className="font-black uppercase tracking-tight text-lg block text-indigo-900">{isRest ? (lang===Language.PT?'Começar meu primeiro treino':lang===Language.ES?'Empezar mi primer entrenamiento':'Start my first workout') : t.home.startWorkout}</span>
                       {!isRest && tags && tags.length > 0 && (
                         <div className="flex gap-1 mt-1">
                           {tags.slice(0, 3).map((t: string) => (
-                            <span key={t} className="text-[8px] font-black uppercase bg-black/20 px-2 py-0.5 rounded text-white/80">{t}</span>
+                            <span key={t} className="text-[8px] font-black uppercase bg-indigo-100 px-2 py-0.5 rounded text-indigo-800">{t}</span>
                           ))}
                         </div>
                       )}
                     </div>
-                    <Play size={24} fill="white" className={`transition-transform ${isRest ? 'opacity-20' : 'group-hover:scale-110'}`} />
+                    <Play size={24} fill="white" className="transition-transform group-hover:scale-110 text-indigo-700" />
                   </button>
                 );
               })()}
+              <p className="mt-3 text-xs font-bold text-white/75">{lang===Language.PT?'Hoje pode ser descanso no plano — você ainda pode fazer um primeiro treino leve e guiado.':lang===Language.ES?'Hoy puede ser descanso en el plan — aún puedes hacer un primer entrenamiento ligero y guiado.':'Today may be a planned rest day — you can still do a light, guided first workout.'}</p>
             </section>
 
             {(profile.week2GymSlug || profile.week2Cohort) && (() => {
@@ -624,28 +625,19 @@ const resetCopy = {
                 : journey.risk === 'medium' ? (lang===Language.PT?'Voltando em breve?':lang===Language.ES?'¿Vuelves pronto?':'Coming back soon?')
                 : (lang===Language.PT?'No ritmo':lang===Language.ES?'En ritmo':'On track');
               return (
-                <section className="bg-gradient-to-br from-violet-600 to-indigo-800 p-6 rounded-[35px] text-white shadow-xl">
-                  <p className="text-[10px] font-black uppercase tracking-widest opacity-70">WEEK2U · {profile.week2GymSlug || 'gym'}{profile.week2Cohort ? ` · ${profile.week2Cohort}` : ''}</p>
-                  <h3 className="text-2xl font-black mt-1">{labels[journey.checkpoint]} · {lang===Language.PT?'Dia':lang===Language.ES?'Día':'Day'} {journey.day}</h3>
-                  <p className="text-sm opacity-90 mt-2">{journey.workoutsCompleted} {lang===Language.PT?'treino(s) concluído(s)':lang===Language.ES?'entrenamiento(s) completado(s)':'workout(s) completed'} · {riskLabel}{journey.nextCheckpointDay ? ` · ${lang===Language.PT?'próximo marco: dia':lang===Language.ES?'próximo hito: día':'next milestone: day'} ${journey.nextCheckpointDay}` : ''}</p>
-                  <div className="flex gap-2 mt-4">
-                    <a href={WEEK2_LANDING_URL} target="_blank" rel="noreferrer" className="bg-white text-indigo-700 px-4 py-2 rounded-xl font-black text-xs uppercase">WEEK2 GYM</a>
-                    <PrivacyPolicyLink lang={lang} className="bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-black text-xs uppercase inline-flex items-center gap-2" />
-                    <button onClick={() => {
-                      const csv = buildWeek2ManagerCsv([{ gym_slug: profile.week2GymSlug || '', cohort: profile.week2Cohort || '', member_id: profile.id, member_name: profile.name, email: profile.email, joined_at: profile.week2JoinedAt || '', journey_day: journey.day, checkpoint: journey.checkpoint, workouts_completed: journey.workoutsCompleted, last_workout_day: journey.lastWorkoutDay || '', days_since_last: journey.daysSinceLast ?? '', risk: journey.risk }]);
-                      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-                      const a = document.createElement('a'); a.href = url; a.download = 'week2-pilot-manager-report.csv'; a.click(); URL.revokeObjectURL(url);
-                    }} className="bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-black text-xs uppercase">{lang===Language.PT?'Relatório do gestor (CSV)':lang===Language.ES?'Informe del gestor (CSV)':'Manager report (CSV)'}</button>
-                  </div>
-                  <div className="mt-4"><Week2PrivacyNotice lang={lang} origin={{ gymSlug: profile.week2GymSlug, cohort: profile.week2Cohort }} compact /></div>
+                <section className="bg-slate-800 p-5 rounded-[28px] border border-violet-500/30 text-white shadow-xl">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-violet-300">WEEK2U · {profile.week2GymSlug || 'gym'}{profile.week2Cohort ? ` · ${profile.week2Cohort}` : ''}</p>
+                  <h3 className="text-xl font-black mt-1">{labels[journey.checkpoint]} · {lang===Language.PT?'Dia':lang===Language.ES?'Día':'Day'} {journey.day}</h3>
+                  <p className="text-sm text-slate-300 mt-1">{journey.workoutsCompleted} {lang===Language.PT?'treino(s) concluído(s)':lang===Language.ES?'entrenamiento(s) completado(s)':'workout(s) completed'} · {riskLabel}{journey.nextCheckpointDay ? ` · ${lang===Language.PT?'próximo marco: dia':lang===Language.ES?'próximo hito: día':'next milestone: day'} ${journey.nextCheckpointDay}` : ''}</p>
+                  <a href={WEEK2_LANDING_URL} target="_blank" rel="noreferrer" className="inline-block mt-3 text-[11px] font-black uppercase tracking-widest text-indigo-300 underline underline-offset-4">WEEK2 GYM</a>
                 </section>
               );
             })()}
 
-            <section className="bg-gradient-to-br from-indigo-600 to-indigo-800 p-8 rounded-[40px] text-white shadow-2xl relative overflow-hidden">
+            <section className="bg-gradient-to-br from-slate-800 to-indigo-950 p-6 rounded-[28px] text-white shadow-2xl relative overflow-hidden">
               <div className="absolute top-0 right-0 p-4 opacity-10 rotate-12"><Trophy size={120} /></div>
               <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">{t.home.welcome}, {profile.name.split(' ')[0]}</p>
-              <h2 className="text-3xl font-black mb-6">{t.home.focusPerformance}</h2>
+              <h2 className="text-2xl font-black mb-4">{t.home.focusPerformance}</h2>
               <div className="bg-white/10 p-5 rounded-3xl backdrop-blur-sm flex justify-between items-center border border-white/5">
                 <div>
                   <p className="text-[10px] uppercase font-black opacity-50">{t.home.consistency}</p>
@@ -672,7 +664,7 @@ const resetCopy = {
               </div>
             </section>
 
-            <button onClick={() => setView('schedule_manager')} className="w-full bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 flex items-center justify-between group hover:border-indigo-500 transition-all">
+            <button onClick={() => setView('schedule_manager')} className="lg:col-span-2 w-full bg-slate-800 p-6 rounded-[35px] border border-slate-700/50 flex items-center justify-between group hover:border-indigo-500 transition-all">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400"><Calendar size={24} /></div>
                 <div className="text-left">
@@ -1220,7 +1212,7 @@ const resetCopy = {
           )
         }
         {!isFullPage && (
-          <footer className="max-w-md mx-auto px-5 pb-28 pt-2 text-center">
+          <footer className="max-w-5xl mx-auto px-5 pb-28 pt-2 text-center">
             <PrivacyPolicyLink lang={lang} />
           </footer>
         )}
@@ -1231,7 +1223,7 @@ const resetCopy = {
 
       {
         !isFullPage && (
-          <nav className="fixed bottom-0 left-0 right-0 bg-slate-900/40 backdrop-blur-xl border-t border-white/5 px-8 py-5 flex justify-between items-center max-w-md mx-auto z-40 rounded-t-[45px]">
+          <nav className="fixed bottom-0 left-0 right-0 bg-slate-900/40 backdrop-blur-xl border-t border-white/5 px-8 py-5 flex justify-between items-center max-w-xl mx-auto z-40 rounded-t-[45px]">
             <NavBtn icon={Flame} label={t.tabs.home} active={view === 'home'} onClick={() => setView('home')} />
             <NavBtn icon={Calendar} label={t.tabs.plan} active={view === 'schedule_manager' || view === 'catalog' || view === 'exercises'} onClick={() => setView('schedule_manager')} />
             <NavBtn icon={Utensils} label={t.home.nutrition} active={view === 'nutrition'} onClick={() => setView('nutrition')} />
