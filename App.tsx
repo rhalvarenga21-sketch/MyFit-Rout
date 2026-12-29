@@ -560,7 +560,7 @@ const resetCopy = {
       {!isFullPage && (
         <header className="px-6 py-5 bg-slate-800 border-b border-slate-700/50 flex justify-between items-center sticky top-0 z-40">
           <div className="flex items-center gap-2" onClick={() => setView('home')}>
-            <img src="/logo-text.png" alt="MyFitRout" className="h-6 w-auto" />
+            <span className="text-xl font-black italic uppercase tracking-tighter">WEEK2<span className="text-indigo-400">U</span></span><span className="text-[9px] font-black uppercase tracking-widest opacity-40">by MyFitRout</span>
 
           </div>
           <div className="flex gap-2 items-center">
@@ -1700,7 +1700,7 @@ const Onboarding: React.FC<any> = ({ lang, user, onComplete, existingProfile, we
     const profileBase: UserProfile = {
       id: user.id,
       email: user.email,
-      name: existingProfile?.name && existingProfile.name !== 'Novo Usuário' ? existingProfile.name : emailName || 'MyFitRout',
+      name: existingProfile?.name && existingProfile.name !== 'Novo Usuário' ? existingProfile.name : emailName || 'WEEK2U',
       role: UserRole.MEMBER,
       age: existingProfile?.age || 25,
       gender: existingProfile?.gender || Gender.OTHER,
