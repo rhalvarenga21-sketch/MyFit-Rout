@@ -5,7 +5,7 @@ import { WEEK2_PRIVACY_URL } from '../utils/week2Pilot';
 import { WEEK2_MANAGER_DEMO_MEMBERS, buildWeek2ManagerDemoCsv, summarizeWeek2ManagerCohort, type Week2ManagerDemoAccess } from '../utils/week2Manager';
 
 const copy = (lang: Language) => lang === Language.PT ? {
-  demo:'Demo · dados fictícios', title:'Sua coorte em 30 segundos', cohort:'Coorte',
+  demo:'Demo · dados fictícios', title:'Sua turma de alunos em 30 segundos', cohort:'Turma de alunos',
   members:'alunos', activation:'ativação', week2:'voltaram na semana 2', risk:'precisam de atenção', workouts:'treinos',
   attention:'Precisam de atenção agora', empty:'Ninguém em risco agora.', action:'Ação', last:'último treino', never:'nunca', day:'Dia',
   csv:'CSV demo', back:'Visão do aluno', privacy:'Dados e retenção',
@@ -13,7 +13,7 @@ const copy = (lang: Language) => lang === Language.PT ? {
   actions:{welcome:'Boas-vindas + 1º treino',nudge:'Mensagem de empurrão',celebrate:'Celebrar retorno',none:'Sem ação agora'},
   risks:{not_activated:'Não ativou',high:'Risco alto',medium:'Atenção',low:'No ritmo'},
 } : lang === Language.ES ? {
-  demo:'Demo · datos ficticios', title:'Tu cohorte en 30 segundos', cohort:'Cohorte',
+  demo:'Demo · datos ficticios', title:'Tu grupo de alumnos en 30 segundos', cohort:'Grupo de alumnos',
   members:'alumnos', activation:'activación', week2:'volvieron en la semana 2', risk:'necesitan atención', workouts:'entrenamientos',
   attention:'Necesitan atención ahora', empty:'Nadie en riesgo ahora.', action:'Acción', last:'último entrenamiento', never:'nunca', day:'Día',
   csv:'CSV demo', back:'Vista del alumno', privacy:'Datos y retención',
@@ -21,7 +21,7 @@ const copy = (lang: Language) => lang === Language.PT ? {
   actions:{welcome:'Bienvenida + 1er entrenamiento',nudge:'Mensaje de empuje',celebrate:'Celebrar regreso',none:'Sin acción ahora'},
   risks:{not_activated:'No activó',high:'Riesgo alto',medium:'Atención',low:'En ritmo'},
 } : {
-  demo:'Demo · fictional data', title:'Your cohort in 30 seconds', cohort:'Cohort',
+  demo:'Demo · fictional data', title:'Your new-member group in 30 seconds', cohort:'New-member group',
   members:'members', activation:'activation', week2:'returned in week 2', risk:'need attention', workouts:'workouts',
   attention:'Need attention now', empty:'No one at risk right now.', action:'Action', last:'last workout', never:'never', day:'Day',
   csv:'Demo CSV', back:'Member view', privacy:'Data & retention',
